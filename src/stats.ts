@@ -338,6 +338,8 @@ export async function computeStats(
 	let bases = 0;
 	for (const o of index.others) {
 		if (o.created.year() !== year) continue;
+		// Don't count the share cards Vault Wrapped saved itself.
+		if (o.file.extension === "png" && o.file.basename.startsWith("Vault Wrapped ")) continue;
 		if (o.file.extension === "canvas") canvases++;
 		else if (o.file.extension === "base") bases++;
 		else attachments++;
