@@ -50,6 +50,8 @@ for i in range(150):
     body = para(random.randint(100, 900))
     for hub in random.sample(HUBS, random.randint(0, 3)): body += f" [[{hub}]]"
     if i == 7: body += " " + para(2500)  # the longest note
+    if i % 30 == 5: body += " [[Someday Idea]]"  # links to notes that don't exist yet
+    if i % 40 == 9: body += " [[Draft Essay]]"
     r = random.random()
     off = 0 if r < 0.4 else random.randint(1, 3) if r < 0.7 else random.randint(10, 30)
     mod = min(d + dt.timedelta(days=off), dt.date(2026, 11, 19))
@@ -189,5 +191,26 @@ best_type = max(((v, k) for k, v in cands.items() if v >= 1), default=(0, "The E
 gt.update({"curatePool": len(pool), "refined": refined, "organized": organized, "connected": connected,
            "olderRevisited": len(older), "grownNew": grown, "bulkEditDays": sorted(str(d) for d in bulk_edit),
            "personality": best_type, "personalityScores": {k: round(v, 2) for k, v in cands.items()}})
+# ---- whole-vault snapshot ground truth ----
+all_rows = [(r, c) for r, c, _ in rows]
+tagset = set()
+for r, c in all_rows:
+    m = re.search(r"^tags: \[(.*)\]", c, re.M)
+    if m: tagset |= {t.strip().lower() for t in m.group(1).split(",") if t.strip()}
+    tagset |= {t.lower() for t in re.findall(r"(?:^|\s)#([a-z][\w-]*)", re.sub(r"^---[\s\S]*?---", "", c))}
+existing = {os.path.splitext(os.path.basename(r))[0].lower() for r, _ in all_rows}
+unwritten = {t.lower() for r, c in all_rows for t in re.findall(r"\[\[([^\]|]+)", c) if t.lower() not in existing}
+size = 0
+for dp, dn, fn in os.walk(root):
+    rel = os.path.relpath(dp, root)
+    if rel.startswith(".obsidian") or rel.startswith("Templates"): continue
+    size += sum(os.path.getsize(os.path.join(dp, f)) for f in fn)
+folders = [d for d in os.listdir(root) if os.path.isdir(os.path.join(root, d)) and d not in (".obsidian", "Templates")]
+gt["vault"] = {
+    "notes": total_notes, "folders": len(folders), "files": 5, "canvases": 1, "bases": 1,
+    "tags": len(tagset), "links": sum(c.count("[[") for _, c in all_rows), "unwritten": len(unwritten),
+    "communityPlugins": 1, "sizeBytes": size,
+    "since": min(d for r, c, d in rows if not r.startswith("Imports/")).isoformat(),
+}
 json.dump(gt, open(os.path.join(os.path.dirname(root), "ground_truth.json"), "w"), indent=1)
 print(json.dumps(gt, indent=1))

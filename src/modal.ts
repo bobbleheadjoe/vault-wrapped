@@ -2,7 +2,7 @@ import { App, Modal, Notice, moment } from "obsidian";
 import type VaultWrappedPlugin from "../main";
 import { VaultIndex, WrappedStats, availableYears, buildIndex, computeStats } from "./stats";
 import { canvasToBlob, renderCard } from "./card";
-import { fmt, monthName, niceDate, plural, weekdayName, wordsComparison } from "./format";
+import { fmt, fmtBytes, monthName, niceDate, plural, weekdayName, wordsComparison } from "./format";
 
 interface Slide {
 	id: string;
@@ -192,6 +192,7 @@ export class WrappedModal extends Modal {
 		if (s.linksMade > 0) slides.push({ id: "links", variant: 1, render: (el) => this.links(el, s) });
 		if (s.topTags.length) slides.push({ id: "tags", variant: 2, render: (el) => this.tags(el, s) });
 		slides.push({ id: "firsts", variant: 3, render: (el) => this.firsts(el, s) });
+		slides.push({ id: "numbers", variant: 2, render: (el) => this.numbers(el, s) });
 		slides.push({ id: "personality", variant: 0, render: (el) => this.personality(el, s) });
 		slides.push({ id: "share", variant: 4, render: (el) => this.share(el, s) });
 		return slides;
@@ -346,6 +347,40 @@ export class WrappedModal extends Modal {
 		if (s.bases) extras.push(`${fmt(s.bases)} ${plural(s.bases, "base", "bases")}`);
 		if (s.attachments) extras.push(`${fmt(s.attachments)} ${plural(s.attachments, "file", "files")}`);
 		if (extras.length) row("Beyond notes").setText(`You also added ${extras.join(", ")}`);
+	}
+
+	/** All-time totals for the whole vault, as it is today. */
+	private numbers(el: HTMLElement, s: WrappedStats) {
+		const v = s.vault;
+		this.label(el, "Your vault by the numbers");
+		el.createDiv({ cls: "vw-numbers-note", text: "All time, as of today" });
+		const tiles = el.createDiv("vw-tiles");
+		const tile = (value: number, one: string, many: string) => {
+			const t = tiles.createDiv("vw-tile");
+			t.createDiv({ cls: "vw-stat-value", text: "0", attr: { "data-count": String(value) } });
+			t.createDiv({ cls: "vw-stat-label", text: plural(value, one, many) });
+		};
+		tile(v.notes, "note", "notes");
+		tile(v.folders, "folder", "folders");
+		tile(v.links, "link", "links");
+		tile(v.tags, "tag", "tags");
+		tile(v.files, "image or file", "images and files");
+		tile(v.communityPlugins, "community plugin", "community plugins");
+		if (v.canvases) tile(v.canvases, "canvas", "canvases");
+		if (v.bases) tile(v.bases, "base", "bases");
+
+		if (v.since) {
+			const since = moment(v.since, "YYYY-MM-DD");
+			const years = moment().diff(since, "years");
+			const age = years >= 1 ? ` That's ${years} ${plural(years, "year", "years")} of notes.` : "";
+			this.sub(el, `Your vault goes back to ${since.format("MMMM YYYY")}.${age}`);
+		}
+		if (v.unwritten > 0) {
+			this.sub(el, `${fmt(v.unwritten)} ${plural(v.unwritten, "link points to a note", "links point to notes")} you haven't written yet.`);
+		}
+		const theme = v.theme ? `the ${v.theme} theme` : "the default theme";
+		const snippets = v.snippets ? ` and ${fmt(v.snippets)} CSS ${plural(v.snippets, "snippet", "snippets")}` : "";
+		this.sub(el, `You run ${theme}${snippets}, with ${fmt(v.corePlugins)} core plugins switched on. All of it fits in ${fmtBytes(v.sizeBytes)}.`);
 	}
 
 	private personality(el: HTMLElement, s: WrappedStats) {

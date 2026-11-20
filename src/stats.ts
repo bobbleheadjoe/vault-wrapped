@@ -1,4 +1,4 @@
-import { App, CachedMetadata, TFile, getAllTags, moment } from "obsidian";
+import { App, CachedMetadata, TFile, TFolder, getAllTags, moment } from "obsidian";
 import { DateResolver, DateSource, Moment, getDailyConfig, getTemplateFolders } from "./dates";
 import { countWords } from "./word-count";
 import { Personality, pickPersonality } from "./personality";
@@ -32,7 +32,28 @@ export interface VaultIndex {
 	bulkEditDays: Set<string>;
 	/** Lowercased property names that only record when a note was created. */
 	dateProps: Set<string>;
+	isExcluded: (path: string) => boolean;
 	totalNotes: number;
+}
+
+/** The whole vault as it is today, not just this year. */
+export interface VaultSnapshot {
+	notes: number;
+	folders: number;
+	files: number;
+	canvases: number;
+	bases: number;
+	tags: number;
+	links: number;
+	/** Distinct link targets that don't exist yet: notes waiting to be written. */
+	unwritten: number;
+	communityPlugins: number;
+	corePlugins: number;
+	theme: string | null;
+	snippets: number;
+	sizeBytes: number;
+	/** Creation date (YYYY-MM-DD) of the oldest counted note. */
+	since: string | null;
 }
 
 export interface NoteRef {
@@ -76,6 +97,7 @@ export interface WrappedStats {
 	skippedBulk: { date: string; count: number }[];
 	skippedBulkEdits: number;
 	sources: Record<DateSource, number>;
+	vault: VaultSnapshot;
 	personality: Personality;
 }
 
@@ -122,7 +144,7 @@ export function buildIndex(app: App, settings: WrappedSettings): VaultIndex {
 	}
 
 	const dateProps = new Set(propNames.map((p) => p.toLowerCase()));
-	return { notes, others, bulkDays, bulkEditDays, dateProps, totalNotes: notes.length };
+	return { notes, others, bulkDays, bulkEditDays, dateProps, isExcluded: excluded, totalNotes: notes.length };
 }
 
 /** Years that have at least one counted note, newest first. */
@@ -149,6 +171,68 @@ function lowerTags(cache: CachedMetadata | null): Set<string> {
 	const out = new Set<string>();
 	if (cache) for (const t of getAllTags(cache) ?? []) out.add(t.toLowerCase());
 	return out;
+}
+
+/** Saved share cards from this plugin, which shouldn't count as the user's files. */
+function isShareCard(file: TFile): boolean {
+	return file.extension === "png" && file.basename.startsWith("Vault Wrapped ");
+}
+
+export function snapshot(app: App, index: VaultIndex): VaultSnapshot {
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	const anyApp = app as any;
+	let folders = 0;
+	for (const f of app.vault.getAllLoadedFiles()) {
+		if (f instanceof TFolder && !f.isRoot() && !index.isExcluded(f.path)) folders++;
+	}
+
+	const tags = new Set<string>();
+	let links = 0;
+	const unwritten = new Set<string>();
+	let sizeBytes = 0;
+	let since: string | null = null;
+	for (const n of index.notes) {
+		const cache = app.metadataCache.getFileCache(n.file);
+		for (const t of lowerTags(cache)) tags.add(t);
+		links += (cache?.links?.length ?? 0) + (cache?.frontmatterLinks?.length ?? 0);
+		for (const target of Object.keys(app.metadataCache.unresolvedLinks[n.file.path] ?? {})) unwritten.add(target.toLowerCase());
+		sizeBytes += n.file.stat.size;
+		if (!isBulk(index, n) && (!since || n.dayKey < since)) since = n.dayKey;
+	}
+
+	let files = 0;
+	let canvases = 0;
+	let bases = 0;
+	for (const o of index.others) {
+		if (isShareCard(o.file)) continue;
+		sizeBytes += o.file.stat.size;
+		if (o.file.extension === "canvas") canvases++;
+		else if (o.file.extension === "base") bases++;
+		else files++;
+	}
+
+	const enabled: Set<string> | undefined = anyApp.plugins?.enabledPlugins;
+	const core = anyApp.internalPlugins?.plugins ?? {};
+	const corePlugins = Object.values(core).filter((p) => (p as { enabled?: boolean }).enabled).length;
+	const theme = anyApp.vault?.getConfig?.("cssTheme");
+	const snippets: Set<string> | undefined = anyApp.customCss?.enabledSnippets;
+
+	return {
+		notes: index.totalNotes,
+		folders,
+		files,
+		canvases,
+		bases,
+		tags: tags.size,
+		links,
+		unwritten: unwritten.size,
+		communityPlugins: enabled?.size ?? 0,
+		corePlugins,
+		theme: typeof theme === "string" && theme.trim() ? theme.trim() : null,
+		snippets: snippets?.size ?? 0,
+		sizeBytes,
+		since,
+	};
 }
 
 export async function computeStats(
@@ -307,8 +391,7 @@ export async function computeStats(
 	let bases = 0;
 	for (const o of index.others) {
 		if (o.created.year() !== year) continue;
-		// Don't count the share cards Vault Wrapped saved itself.
-		if (o.file.extension === "png" && o.file.basename.startsWith("Vault Wrapped ")) continue;
+		if (isShareCard(o.file)) continue;
 		if (o.file.extension === "canvas") canvases++;
 		else if (o.file.extension === "base") bases++;
 		else attachments++;
@@ -354,6 +437,7 @@ export async function computeStats(
 		oldestRevisited,
 		skippedBulk,
 		skippedBulkEdits,
+		vault: snapshot(app, index),
 		sources,
 	};
 	return { ...stats, personality: pickPersonality(stats) };

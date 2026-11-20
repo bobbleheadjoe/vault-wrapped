@@ -9,10 +9,13 @@ checks = {
  "skippedBulk": s["skippedBulk"], "perMonth": s["perMonth"],
  "curatePool": s["curatePool"], "refined": s["refined"], "organized": s["organized"], "connected": s["connected"],
  "olderRevisited": s["olderRevisited"], "grownNew": s["grownNew"], "personality": s["personality"]["name"],
+ **{f"vault.{k}": s["vault"][k] for k in gt["vault"]},
 }
 bad = 0
+expect = {**gt, **{f"vault.{k}": v for k, v in gt["vault"].items()}}
 for k, v in checks.items():
-    ok = v == gt[k]; bad += not ok
-    print("OK  " if ok else "FAIL", k, v, "" if ok else f"expected {gt[k]}")
+    ok = v == expect[k]; bad += not ok
+    print("OK  " if ok else "FAIL", k, v, "" if ok else f"expected {expect[k]}")
+print("environment-dependent:", {k: s["vault"][k] for k in ("corePlugins", "theme", "snippets")})
 print("skippedBulkEdits", s["skippedBulkEdits"], "| oldestRevisited", s["oldestRevisited"], "| personality line", s["personality"]["line"], "| slides", s["slides"])
 sys.exit(1 if bad else 0)

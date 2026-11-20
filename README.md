@@ -14,6 +14,7 @@ Vault Wrapped looks back at everything you added to your vault this year: how ma
 - **Links:** links you made and your most-linked note.
 - **Tags:** your top five tags and how many new tags you started using.
 - **Firsts and bests:** your first note of the year, your biggest day, the oldest note you came back to, and the canvases, bases and files you added.
+- **Your vault by the numbers,** all time: notes, folders, links, tags, files, community plugins, canvases and bases. It also shows how far back your vault goes, how many links point to notes you haven't written yet, your theme and snippets, and how much space it all takes.
 - **Your note-taking personality,** based on what you did most this year.
 - **A share card** (1080×1350) that you can save to your vault or copy to the clipboard.
 
