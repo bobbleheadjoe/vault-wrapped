@@ -31,6 +31,22 @@ const PROPERTY_FORMATS = [
 	"YYYYMMDD",
 ];
 
+/** YYYY-MM-DD in local time, without going through moment (much faster across tens of thousands of notes). */
+export function dayKeyOf(ms: number): string {
+	const d = new Date(ms);
+	const m = d.getMonth() + 1;
+	const day = d.getDate();
+	return `${d.getFullYear()}-${m < 10 ? "0" : ""}${m}-${day < 10 ? "0" : ""}${day}`;
+}
+
+/** Lets the browser paint and handle input between batches of work. */
+export function yieldToUI(): Promise<void> {
+	return new Promise((r) => window.setTimeout(r, 0));
+}
+
+const HAS_YEAR_RE = /\d{4}/;
+const ISO_START_RE = /^\d{4}-\d{2}-\d{2}/;
+
 function normFolder(folder: string): string {
 	return folder.trim().replace(/^\/+|\/+$/g, "");
 }
@@ -81,7 +97,11 @@ export function parsePropertyDate(value: unknown): Moment | null {
 	}
 	if (typeof value !== "string") return null;
 	const s = value.replace(/^\[\[|\]\]$/g, "").replace(/^["']|["']$/g, "").trim();
-	if (!s) return null;
+	if (!s || !/\d/.test(s)) return null;
+	if (ISO_START_RE.test(s)) {
+		const iso = moment(s, moment.ISO_8601, true);
+		if (plausible(iso)) return iso;
+	}
 	const m = moment(s, PROPERTY_FORMATS, true);
 	return plausible(m) ? m : null;
 }
@@ -103,6 +123,8 @@ export class DateResolver {
 
 	/** Returns the date a daily note is for, or null if the file isn't a daily note. */
 	dailyDate(file: TFile): Moment | null {
+		// Every daily note name carries a year, so skip the (slow) date parsing for names without one.
+		if (!HAS_YEAR_RE.test(file.path)) return null;
 		const d = this.daily;
 		if (d) {
 			const prefix = d.folder ? d.folder + "/" : "";
@@ -136,6 +158,7 @@ export class DateResolver {
 	}
 
 	private filenameDate(file: TFile): Moment | null {
+		if (!HAS_YEAR_RE.test(file.basename)) return null;
 		const dashed = LEADING_DASHED_RE.exec(file.basename);
 		if (dashed) {
 			const m = moment(dashed[1], "YYYY-MM-DD", true);

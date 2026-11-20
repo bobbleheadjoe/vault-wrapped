@@ -1,0 +1,20 @@
+// node prof.mjs <port> : CPU-profile opening Vault Wrapped and print self time by function
+const port = process.argv[2];
+const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+const page = targets.find((t) => t.type === "page" && t.url.includes("index.html")) ?? targets.find((t) => t.type === "page");
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener("open", r));
+let id = 0;
+const call = (method, params = {}) => new Promise((res) => { const my = ++id; const h = (e) => { const m = JSON.parse(e.data); if (m.id === my) { ws.removeEventListener("message", h); res(m.result); } }; ws.addEventListener("message", h); ws.send(JSON.stringify({ id: my, method, params })); });
+const ev = async (expr) => (await call("Runtime.evaluate", { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true })).result.value;
+await ev(`app.plugins.plugins['vault-wrapped']?.modal?.close(); await app.plugins.disablePlugin('vault-wrapped'); await app.plugins.enablePlugin('vault-wrapped'); return 1;`);
+await call("Profiler.enable"); await call("Profiler.setSamplingInterval", { interval: 200 }); await call("Profiler.start");
+const r = await ev(`const m = app.plugins.plugins['vault-wrapped'].openWrapped(2026); for (let i = 0; i < 600 && !m.stats; i++) await new Promise((r) => setTimeout(r, 50)); m.close(); return m.stats?.notesCreated;`);
+const { profile } = await call("Profiler.stop");
+const byNode = new Map(profile.nodes.map((n) => [n.id, n]));
+const self = new Map();
+const dt = profile.timeDeltas; let total = 0;
+profile.samples.forEach((sid, i) => { const n = byNode.get(sid); const f = n.callFrame; const key = `${f.functionName || "(anon)"} ${f.url.split("/").pop()}:${f.lineNumber}`; self.set(key, (self.get(key) ?? 0) + dt[i] / 1000); total += dt[i] / 1000; });
+console.log("notesCreated", r, "profiled ms", Math.round(total));
+[...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).forEach(([k, v]) => console.log(String(Math.round(v)).padStart(6), k));
+ws.close();

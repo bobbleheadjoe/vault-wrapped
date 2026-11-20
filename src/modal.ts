@@ -53,9 +53,6 @@ export class WrappedModal extends Modal {
 			return false;
 		});
 
-		this.index = buildIndex(this.app, this.plugin.settings);
-		this.years = availableYears(this.index);
-		if (this.years.length && !this.years.includes(this.year)) this.year = this.years[0];
 		void this.load();
 	}
 
@@ -82,15 +79,33 @@ export class WrappedModal extends Modal {
 		loading.createDiv({ cls: "vw-title", text: `Unwrapping ${this.year}…` });
 		const status = loading.createDiv({ cls: "vw-sub" });
 
-		const index = this.index;
-		if (!index) return;
-		const stats = await computeStats(this.app, index, this.year, this.wordCache, (done, total) => {
-			if (token === this.loadToken && total > 200) status.setText(`Reading ${fmt(done)} of ${fmt(total)} notes`);
-		});
-		if (token !== this.loadToken) return;
-		this.stats = stats;
-		this.slides = this.buildSlides(stats);
-		this.show(0);
+		try {
+			// Let the loading screen paint before the heavy lifting starts.
+			await new Promise((r) => window.requestAnimationFrame(() => window.setTimeout(r, 0)));
+			if (!this.index) {
+				this.index = await buildIndex(this.app, this.plugin.settings, (done, total) => {
+					if (token === this.loadToken && total > 2000) status.setText(`Scanning ${fmt(done)} of ${fmt(total)} notes`);
+				});
+				if (token !== this.loadToken) return;
+				this.years = availableYears(this.index);
+				if (this.years.length && !this.years.includes(this.year)) {
+					this.year = this.years[0];
+					loading.querySelector(".vw-title")?.setText(`Unwrapping ${this.year}…`);
+				}
+			}
+			const stats = await computeStats(this.app, this.index, this.year, this.wordCache, (done, total) => {
+				if (token === this.loadToken && total > 200) status.setText(`Reading ${fmt(done)} of ${fmt(total)} notes`);
+			});
+			if (token !== this.loadToken) return;
+			this.stats = stats;
+			this.slides = this.buildSlides(stats);
+			this.show(0);
+		} catch (e) {
+			console.error("Vault Wrapped: couldn't build your year", e);
+			if (token !== this.loadToken) return;
+			loading.querySelector(".vw-title")?.setText("Something went wrong");
+			status.setText("Vault Wrapped couldn't finish reading your vault. Close this and try again. If it keeps happening, the developer console (Cmd+Option+I) has the details.");
+		}
 	}
 
 	private onClick(e: MouseEvent) {

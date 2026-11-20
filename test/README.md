@@ -19,3 +19,13 @@ These scripts run the plugin in a hidden, throwaway Obsidian instance against a 
 6. Quit: `node cdp.mjs 9381 js/quit.js`
 
 Don't test "Copy image" in the harness: it writes to the Mac's real clipboard.
+
+## Speed on a big vault
+
+Opening Vault Wrapped must never freeze Obsidian. To check on a large vault, copy just the notes of a real vault into a scratch vault (`rsync -a --include='*/' --include='*.md' --exclude='*' --prune-empty-dirs --exclude='.obsidian/' <vault>/ <scratch>/vault/`), add the daily-notes and templates config plus the plugin, and launch it on another port. Then:
+
+- `node cdp.mjs <port> js/wait.js` waits until Obsidian has indexed every note.
+- `node cdp.mjs <port> js/perf.js` reloads the plugin, opens it, and reports how long it took and the longest freeze (long tasks). On a 51,673-note vault (2026-11-20): opening took 1 ms, the first progress text showed at about 30 ms, the longest freeze was 0–51 ms, and the whole run took about 0.8 s.
+- `node prof.mjs <port>` CPU-profiles one open and lists self time by function. Build without minifying first so the names are readable: `npx esbuild main.ts --bundle --format=cjs --external:obsidian --external:electron --target=es2022 --outfile=<scratch>/vault/.obsidian/plugins/vault-wrapped/main.js`.
+
+Delete the scratch copy afterwards, since it holds real notes.

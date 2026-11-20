@@ -1,5 +1,5 @@
 import { App, CachedMetadata, TFile, TFolder, getAllTags, moment } from "obsidian";
-import { DateResolver, DateSource, Moment, getDailyConfig, getTemplateFolders } from "./dates";
+import { DateResolver, DateSource, Moment, dayKeyOf, getDailyConfig, getTemplateFolders, yieldToUI } from "./dates";
 import { countWords } from "./word-count";
 import { Personality, pickPersonality } from "./personality";
 import { WrappedSettings, parseList } from "./settings";
@@ -108,17 +108,31 @@ function makeExcluder(folders: string[]): (path: string) => boolean {
 	return (path) => clean.some((f) => path === f || path.startsWith(f + "/"));
 }
 
-export function buildIndex(app: App, settings: WrappedSettings): VaultIndex {
+/** How many notes to handle before letting Obsidian breathe. */
+const BATCH = 1500;
+
+export async function buildIndex(
+	app: App,
+	settings: WrappedSettings,
+	onProgress?: (done: number, total: number) => void,
+): Promise<VaultIndex> {
 	const excluded = makeExcluder([...parseList(settings.excludedFolders, /\n/), ...getTemplateFolders(app)]);
 	const propNames = parseList(settings.createdProperties, /,/);
 	const resolver = new DateResolver(app, propNames, getDailyConfig(app));
 
 	const notes: NoteEntry[] = [];
-	for (const file of app.vault.getMarkdownFiles()) {
+	const all = app.vault.getMarkdownFiles();
+	for (let i = 0; i < all.length; i++) {
+		const file = all[i];
+		if (i % BATCH === 0 && i > 0) {
+			onProgress?.(i, all.length);
+			await yieldToUI();
+		}
 		if (excluded(file.path)) continue;
 		const r = resolver.resolve(file);
-		notes.push({ file, created: r.created, dayKey: r.created.format(DAY), source: r.source, daily: r.daily });
+		notes.push({ file, created: r.created, dayKey: dayKeyOf(r.created.valueOf()), source: r.source, daily: r.daily });
 	}
+	onProgress?.(all.length, all.length);
 
 	const fileDated = new Map<string, number>();
 	for (const n of notes) {
@@ -131,7 +145,7 @@ export function buildIndex(app: App, settings: WrappedSettings): VaultIndex {
 	const editDays = new Map<string, number>();
 	for (const n of notes) {
 		if (n.daily) continue;
-		const day = moment(n.file.stat.mtime).format(DAY);
+		const day = dayKeyOf(n.file.stat.mtime);
 		if (day > n.dayKey) editDays.set(day, (editDays.get(day) ?? 0) + 1);
 	}
 	const bulkEditDays = new Set<string>();
@@ -178,7 +192,7 @@ function isShareCard(file: TFile): boolean {
 	return file.extension === "png" && file.basename.startsWith("Vault Wrapped ");
 }
 
-export function snapshot(app: App, index: VaultIndex): VaultSnapshot {
+export async function snapshot(app: App, index: VaultIndex): Promise<VaultSnapshot> {
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	const anyApp = app as any;
 	let folders = 0;
@@ -191,7 +205,9 @@ export function snapshot(app: App, index: VaultIndex): VaultSnapshot {
 	const unwritten = new Set<string>();
 	let sizeBytes = 0;
 	let since: string | null = null;
-	for (const n of index.notes) {
+	for (let i = 0; i < index.notes.length; i++) {
+		const n = index.notes[i];
+		if (i % BATCH === 0 && i > 0) await yieldToUI();
 		const cache = app.metadataCache.getFileCache(n.file);
 		for (const t of lowerTags(cache)) tags.add(t);
 		links += (cache?.links?.length ?? 0) + (cache?.frontmatterLinks?.length ?? 0);
@@ -310,7 +326,7 @@ export async function computeStats(
 		if (!n.daily) {
 			curatePool++;
 			const mtime = n.file.stat.mtime;
-			const mDay = moment(mtime).format(DAY);
+			const mDay = dayKeyOf(mtime);
 			if (mDay > n.dayKey && !index.bulkEditDays.has(mDay)) refined++;
 			const activeProps = Object.keys(cache?.frontmatter ?? {}).filter(
 				(k) => !PASSIVE_PROPS.has(k.toLowerCase()) && !index.dateProps.has(k.toLowerCase()),
@@ -324,7 +340,7 @@ export async function computeStats(
 	const older = index.notes.filter((n) => {
 		if (n.daily || isBulk(index, n) || n.created.valueOf() >= yearStart) return false;
 		const m = n.file.stat.mtime;
-		return m >= yearStart && m < yearEnd && !index.bulkEditDays.has(moment(m).format(DAY));
+		return m >= yearStart && m < yearEnd && !index.bulkEditDays.has(dayKeyOf(m));
 	});
 	let oldestRevisited: WrappedStats["oldestRevisited"] = null;
 	for (const n of older) {
@@ -333,7 +349,9 @@ export async function computeStats(
 
 	// Tags that never appeared in a note created before this year.
 	const olderTags = new Set<string>();
-	for (const n of index.notes) {
+	for (let i = 0; i < index.notes.length; i++) {
+		const n = index.notes[i];
+		if (i % BATCH === 0 && i > 0) await yieldToUI();
 		if (n.created.valueOf() >= yearStart) continue;
 		for (const t of lowerTags(app.metadataCache.getFileCache(n.file))) olderTags.add(t);
 	}
@@ -437,7 +455,7 @@ export async function computeStats(
 		oldestRevisited,
 		skippedBulk,
 		skippedBulkEdits,
-		vault: snapshot(app, index),
+		vault: await snapshot(app, index),
 		sources,
 	};
 	return { ...stats, personality: pickPersonality(stats) };
