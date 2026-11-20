@@ -1,5 +1,6 @@
 import type { WrappedStats } from "./stats";
-import { fmt, fmtShort, plural } from "./format";
+import { moment } from "obsidian";
+import { fmt, fmtBytes, fmtShort, plural } from "./format";
 
 export const CARD_W = 1080;
 export const CARD_H = 1350;
@@ -79,71 +80,111 @@ export function renderCard(s: WrappedStats, opts: CardOptions): HTMLCanvasElemen
 	const ctx = canvas.getContext("2d");
 	if (!ctx) return canvas;
 	ctx.textBaseline = "alphabetic";
+	const P = 80;
+	const innerW = CARD_W - P * 2;
 
 	ctx.fillStyle = "#000";
 	ctx.fillRect(0, 0, CARD_W, CARD_H);
 	blob(ctx, CARD_W - 60, 60, 620, "rgba(195,34,255,0.42)");
 	blob(ctx, 40, CARD_H - 40, 640, "rgba(36,105,255,0.38)");
 
+	const spaced = (label: string, y: number) => {
+		ctx.save();
+		// letterSpacing is supported in Chromium-based Obsidian; harmless elsewhere.
+		(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = "6px";
+		text(ctx, label, P, y, { weight: 700, size: 24, gradient: true });
+		ctx.restore();
+	};
+
 	// Header
-	ctx.save();
-	// letterSpacing is supported in Chromium-based Obsidian; harmless elsewhere.
-	(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = "6px";
-	text(ctx, "VAULT WRAPPED", PAD, 150, { weight: 700, size: 28, gradient: true });
-	ctx.restore();
-	text(ctx, `My ${s.year} in Obsidian`, PAD, 232, { weight: 800, size: 76, maxWidth: CARD_W - PAD * 2 });
+	spaced("VAULT WRAPPED", 108);
+	text(ctx, `My ${s.year} in Obsidian`, P, 176, { weight: 800, size: 62, maxWidth: innerW });
 
-	// Hero number
-	text(ctx, fmt(s.notesCreated), PAD - 6, 470, { weight: 800, size: 230, gradient: true });
-	text(ctx, plural(s.notesCreated, "new note", "new notes"), PAD, 540, { weight: 700, size: 46 });
+	// This year: hero number
+	text(ctx, fmt(s.notesCreated), P - 4, 336, { weight: 800, size: 160, gradient: true });
+	text(ctx, plural(s.notesCreated, "new note this year", "new notes this year"), P, 384, { weight: 700, size: 36 });
 
-	// Stat grid
-	const colX = [PAD, CARD_W / 2 + 20];
+	// This year: four stats in a row
+	const col4 = innerW / 4;
 	const streak = s.longestStreak?.days ?? 0;
-	const grid: [string, string][] = [
+	const year: [string, string][] = [
 		[fmtShort(s.wordsWritten), "words written"],
-		[fmt(streak), "day streak"],
 		[fmtShort(s.linksMade), plural(s.linksMade, "link made", "links made")],
-		[fmt(s.activeDays), plural(s.activeDays, "day with a new note", "days with new notes")],
+		[fmt(streak), "day streak"],
+		[fmt(s.activeDays), plural(s.activeDays, "active day", "active days")],
 	];
-	grid.forEach(([value, label], i) => {
-		const x = colX[i % 2];
-		const y = 700 + Math.floor(i / 2) * 150;
-		text(ctx, value, x, y, { weight: 800, size: 84 });
-		text(ctx, label, x, y + 44, { weight: 500, size: 30, color: MUTED, maxWidth: CARD_W / 2 - PAD });
+	year.forEach(([value, label], i) => {
+		const x = P + i * col4;
+		text(ctx, value, x, 484, { weight: 800, size: 54, maxWidth: col4 - 14 });
+		text(ctx, label, x, 518, { weight: 500, size: 22, color: MUTED, maxWidth: col4 - 14 });
 	});
 
-	// Notes per month
-	const chartTop = 960;
-	const chartH = 120;
-	const chartW = CARD_W - PAD * 2;
-	const gap = 14;
-	const barW = (chartW - gap * 11) / 12;
+	// This year: notes per month
+	const chartTop = 556;
+	const chartH = 92;
+	const gap = 12;
+	const barW = (innerW - gap * 11) / 12;
 	const max = Math.max(1, ...s.perMonth);
 	const months = "JFMAMJJASOND";
 	for (let i = 0; i < 12; i++) {
-		const h = Math.max(6, (s.perMonth[i] / max) * chartH);
-		const x = PAD + i * (barW + gap);
+		const h = Math.max(5, (s.perMonth[i] / max) * chartH);
+		const x = P + i * (barW + gap);
 		const g = ctx.createLinearGradient(0, chartTop + chartH - h, 0, chartTop + chartH);
 		g.addColorStop(0, PURPLE);
 		g.addColorStop(1, BLUE);
 		ctx.fillStyle = s.perMonth[i] ? g : "rgba(255,255,255,0.14)";
-		roundRect(ctx, x, chartTop + chartH - h, barW, h, 8);
+		roundRect(ctx, x, chartTop + chartH - h, barW, h, 7);
 		ctx.fill();
-		text(ctx, months[i], x + barW / 2, chartTop + chartH + 40, { weight: 600, size: 24, color: MUTED, align: "center" });
+		text(ctx, months[i], x + barW / 2, chartTop + chartH + 32, { weight: 600, size: 20, color: MUTED, align: "center" });
 	}
 
-	// Two highlights
-	const lowerY = 1196;
-	const colW = CARD_W / 2 - PAD - 10;
-	const highlights: [string, string][] = [];
-	highlights.push(["Note-taking personality", s.personality.name]);
+	// All time: the whole vault
+	const v = s.vault;
+	spaced("MY VAULT, ALL TIME", 762);
+	const tiles: [number, string, string][] = [
+		[v.notes, "note", "notes"],
+		[v.folders, "folder", "folders"],
+		[v.links, "link", "links"],
+		[v.tags, "tag", "tags"],
+		[v.files, "image or file", "images and files"],
+		[v.communityPlugins, "plugin", "plugins"],
+	];
+	const extras: [number, string, string][] = [
+		[v.canvases, "canvas", "canvases"],
+		[v.bases, "base", "bases"],
+		[v.unwritten, "note to write", "notes to write"],
+		[v.corePlugins, "core plugin", "core plugins"],
+		[v.snippets, "CSS snippet", "CSS snippets"],
+	];
+	for (const e of extras) if (tiles.length < 8 && e[0] > 0) tiles.push(e);
+	tiles.forEach(([value, one, many], i) => {
+		const x = P + (i % 4) * col4;
+		const y = 836 + Math.floor(i / 4) * 104;
+		text(ctx, fmtShort(value), x, y, { weight: 800, size: 46, maxWidth: col4 - 14 });
+		text(ctx, plural(value, one, many), x, y + 32, { weight: 500, size: 21, color: MUTED, maxWidth: col4 - 14 });
+	});
+
+	// All time: one line of context
+	const bits: string[] = [];
+	if (v.since) {
+		const since = moment(v.since, "YYYY-MM-DD");
+		bits.push(`Since ${since.format("MMMM YYYY")}`);
+	}
+	bits.push(v.theme ? `${v.theme} theme` : "Default theme");
+	bits.push(fmtBytes(v.sizeBytes));
+	text(ctx, bits.join("  ·  "), P, 1020, { weight: 500, size: 24, color: "rgba(255,255,255,0.75)", maxWidth: innerW });
+
+	// Personality and a highlight
+	const lowerY = 1150;
+	const colX = [P, CARD_W / 2 + 20];
+	const colW = CARD_W / 2 - P - 10;
+	const highlights: [string, string][] = [["Note-taking personality", s.personality.name]];
 	if (opts.showTitles && s.topLinked) highlights.push(["Most-linked note", s.topLinked.title]);
 	else if (s.topTags.length) highlights.push(["Top tag", "#" + s.topTags[0].tag.replace(/^#/, "")]);
 	else if (s.busiestDay) highlights.push(["Biggest day", `${fmt(s.busiestDay.count)} notes`]);
 	highlights.slice(0, 2).forEach(([label, value], i) => {
-		text(ctx, label, colX[i], lowerY, { weight: 500, size: 28, color: MUTED });
-		text(ctx, value, colX[i], lowerY + 62, { weight: 800, size: 52, gradient: i === 0, maxWidth: colW });
+		text(ctx, label, colX[i], lowerY, { weight: 500, size: 26, color: MUTED });
+		text(ctx, value, colX[i], lowerY + 58, { weight: 800, size: 50, gradient: i === 0, maxWidth: colW });
 	});
 
 	// Footer
