@@ -1,0 +1,10 @@
+{
+	"id": "vault-wrapped",
+	"name": "Vault Wrapped",
+	"version": "0.1.0",
+	"minAppVersion": "1.5.7",
+	"description": "Your year in Obsidian, scored on the Creativity Flywheel, with a card you can share.",
+	"author": "Mike Schmitz",
+	"authorUrl": "https://practicalpkm.com",
+	"isDesktopOnly": false
+}
