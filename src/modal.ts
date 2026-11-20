@@ -1,9 +1,8 @@
-import { App, Modal, Notice, moment, setIcon } from "obsidian";
+import { App, Modal, Notice, moment } from "obsidian";
 import type VaultWrappedPlugin from "../main";
 import { VaultIndex, WrappedStats, availableYears, buildIndex, computeStats } from "./stats";
 import { canvasToBlob, renderCard } from "./card";
 import { fmt, monthName, niceDate, plural, weekdayName, wordsComparison } from "./format";
-import { DIAGNOSTIC_URL, STAGES, STAGE_ORDER } from "./flywheel";
 
 interface Slide {
 	id: string;
@@ -193,7 +192,7 @@ export class WrappedModal extends Modal {
 		if (s.linksMade > 0) slides.push({ id: "links", variant: 1, render: (el) => this.links(el, s) });
 		if (s.topTags.length) slides.push({ id: "tags", variant: 2, render: (el) => this.tags(el, s) });
 		slides.push({ id: "firsts", variant: 3, render: (el) => this.firsts(el, s) });
-		slides.push({ id: "flywheel", variant: 0, render: (el) => this.flywheel(el, s) });
+		slides.push({ id: "personality", variant: 0, render: (el) => this.personality(el, s) });
 		slides.push({ id: "share", variant: 4, render: (el) => this.share(el, s) });
 		return slides;
 	}
@@ -349,28 +348,10 @@ export class WrappedModal extends Modal {
 		if (extras.length) row("Beyond notes").setText(`You also added ${extras.join(", ")}`);
 	}
 
-	/** The one Creativity Flywheel screen: five stage scores and the archetype they add up to. */
-	private flywheel(el: HTMLElement, s: WrappedStats) {
-		const f = s.flywheel;
-		this.label(el, "Your Creativity Flywheel");
-		const list = el.createDiv("vw-wheel-bars");
-		for (const id of STAGE_ORDER) {
-			const isBottleneck = !f.isProlific && f.archetype.stage === id;
-			const row = list.createDiv({ cls: isBottleneck ? "vw-wheel-row is-bottleneck" : "vw-wheel-row" });
-			const name = row.createDiv("vw-wheel-name");
-			setIcon(name.createSpan("vw-wheel-icon"), STAGES[id].icon);
-			name.createSpan({ text: STAGES[id].label });
-			row.createDiv("vw-tag-track").createDiv("vw-tag-fill").style.width = `${Math.max(3, f.scores[id])}%`;
-			row.createDiv({ cls: "vw-tag-count", text: String(f.scores[id]) });
-		}
-		el.createDiv({ cls: "vw-type-label", text: f.archetype.id === "starting" ? "Your flywheel" : "Your vault says you're" });
-		el.createDiv({ cls: "vw-title vw-gradient", text: f.archetype.name });
-		el.createDiv({ cls: "vw-tagline", text: f.archetype.tagline });
-		this.sub(el, f.archetype.summary);
-		const more = el.createDiv({ cls: "vw-footnote" });
-		more.appendText("Based on what your vault did this year. ");
-		more.createEl("a", { text: "Take the full Flywheel Diagnostic", href: DIAGNOSTIC_URL });
-		more.appendText(".");
+	private personality(el: HTMLElement, s: WrappedStats) {
+		this.label(el, "Your note-taking personality");
+		el.createDiv({ cls: "vw-title vw-gradient", text: s.personality.name });
+		this.sub(el, s.personality.line);
 	}
 
 	private share(el: HTMLElement, s: WrappedStats) {

@@ -8,12 +8,11 @@ checks = {
  "attachments": s["attachments"], "canvases": s["canvases"], "bases": s["bases"],
  "skippedBulk": s["skippedBulk"], "perMonth": s["perMonth"],
  "curatePool": s["curatePool"], "refined": s["refined"], "organized": s["organized"], "connected": s["connected"],
- "olderRevisited": s["olderRevisited"], "grownNew": s["grownNew"], "pieces": s["pieces"], "published": s["published"],
- "nonDailyNotes": s["nonDailyNotes"], "scores": s["flywheel"]["scores"], "archetype": s["flywheel"]["archetype"]["name"],
+ "olderRevisited": s["olderRevisited"], "grownNew": s["grownNew"], "personality": s["personality"]["name"],
 }
 bad = 0
 for k, v in checks.items():
     ok = v == gt[k]; bad += not ok
     print("OK  " if ok else "FAIL", k, v, "" if ok else f"expected {gt[k]}")
-print("skippedBulkEdits", s["skippedBulkEdits"], "| oldestRevisited", s["oldestRevisited"], "| biggestPiece", s["biggestPiece"], "| slides", s["slides"])
+print("skippedBulkEdits", s["skippedBulkEdits"], "| oldestRevisited", s["oldestRevisited"], "| personality line", s["personality"]["line"], "| slides", s["slides"])
 sys.exit(1 if bad else 0)

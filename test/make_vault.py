@@ -153,7 +153,7 @@ gt = {
     "skippedBulk": [{"date": "2026-02-10", "count": 60}],
     "perMonth": [sum(1 for _, _, d in y if d.month == m) for m in range(1, 13)],
 }
-# ---- flywheel ground truth ----
+# ---- revisits, curation and personality ground truth ----
 def mtime_of(rel): return next(m for r, _, _, m in files if r == rel)
 created_of = {r: d for r, c, d in rows}
 is_daily = lambda r: r.startswith("Daily/")
@@ -174,25 +174,20 @@ connected = sum(1 for r, c, d in y if "[[" in c)
 older = [(r, c, d) for r, c, d in rows if not is_daily(r) and not bulk_created(r) and d.year < 2026
          and mtime_of(r).year == 2026 and mtime_of(r) not in bulk_edit]
 grown = sum(1 for r, c, d in pool if (dt.datetime.combine(mtime_of(r), dt.time(12)) - (dt.datetime.combine(d, dt.time(9, 30)) if r.startswith("Notes/Note ") else dt.datetime.combine(d, dt.time(0 if not r.startswith("Loose/") else 12)))).total_seconds() >= 7 * 86400 and mtime_of(r) not in bulk_edit)
-cands = pool + older
-published = sum(1 for r, c, d in cands if "status: published" in c)
-pieces = sum(1 for r, c, d in cands if "status: published" in c or count_words(c) >= 600)
-non_daily = sum(1 for r, c, d in rows if not is_daily(r) and not bulk_created(r))
-def clamp(x): return max(0.0, min(1.0, x))
+# personality: highest metric/threshold of at least 1, else The Explorer
 n = len(y)
-scores = {
- "capture": round(100 * (0.5 * clamp(n / 250) + 0.5 * clamp(len(days) / 150))),
- "curate": round(100 * (0.6 * clamp(refined / len(pool) / 0.4) + 0.4 * clamp(organized / len(pool) / 0.6))),
- "connect": round(100 * (0.6 * clamp(connected / n / 0.7) + 0.4 * clamp(links / n / 3))),
- "cultivate": round(100 * clamp((len(older) + grown) / max(20, 0.08 * non_daily))),
- "create": round(100 * clamp(pieces / 24)),
+streak_days = best
+cands = {
+ "The Chronicler": (len(daily_days) / n / 0.35) if len(daily_days) >= 30 else 0,
+ "The Weaver": links / n / 4,
+ "The Wordsmith": sum(w for w, _ in words) / n / 400,
+ "The Gatherer": (5 / n / 0.5) if 5 >= 20 else 0,
+ "The Curator": (organized / len(pool) / 0.6) if len(pool) >= 10 else 0,
+ "The Gardener": streak_days / 21,
 }
-order = ["capture", "curate", "connect", "cultivate", "create"]
-mn = min(scores.values()); bott = next(s_ for s_ in order if scores[s_] <= mn + 10)
-names = {"capture": "The Firehose", "curate": "The Hoarder", "connect": "The Librarian", "cultivate": "The Dreamer", "create": "The Perfectionist"}
+best_type = max(((v, k) for k, v in cands.items() if v >= 1), default=(0, "The Explorer"))[1] if n >= 10 else "The Explorer"
 gt.update({"curatePool": len(pool), "refined": refined, "organized": organized, "connected": connected,
-           "olderRevisited": len(older), "grownNew": grown, "pieces": pieces, "published": published,
-           "nonDailyNotes": non_daily, "bulkEditDays": sorted(str(d) for d in bulk_edit), "scores": scores,
-           "archetype": "The Prolific Creator" if scores[bott] >= 70 else names[bott]})
+           "olderRevisited": len(older), "grownNew": grown, "bulkEditDays": sorted(str(d) for d in bulk_edit),
+           "personality": best_type, "personalityScores": {k: round(v, 2) for k, v in cands.items()}})
 json.dump(gt, open(os.path.join(os.path.dirname(root), "ground_truth.json"), "w"), indent=1)
 print(json.dumps(gt, indent=1))

@@ -1,5 +1,5 @@
 import type { WrappedStats } from "./stats";
-import { fmt, fmtShort, monthName, plural } from "./format";
+import { fmt, fmtShort, plural } from "./format";
 
 export const CARD_W = 1080;
 export const CARD_H = 1350;
@@ -137,7 +137,7 @@ export function renderCard(s: WrappedStats, opts: CardOptions): HTMLCanvasElemen
 	const lowerY = 1196;
 	const colW = CARD_W / 2 - PAD - 10;
 	const highlights: [string, string][] = [];
-	if (s.busiestMonth) highlights.push(["Busiest month", monthName(s.busiestMonth.month)]);
+	highlights.push(["Note-taking personality", s.personality.name]);
 	if (opts.showTitles && s.topLinked) highlights.push(["Most-linked note", s.topLinked.title]);
 	else if (s.topTags.length) highlights.push(["Top tag", "#" + s.topTags[0].tag.replace(/^#/, "")]);
 	else if (s.busiestDay) highlights.push(["Biggest day", `${fmt(s.busiestDay.count)} notes`]);

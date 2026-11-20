@@ -14,22 +14,22 @@ Vault Wrapped looks back at everything you added to your vault this year: how ma
 - **Links:** links you made and your most-linked note.
 - **Tags:** your top five tags and how many new tags you started using.
 - **Firsts and bests:** your first note of the year, your biggest day, the oldest note you came back to, and the canvases, bases and files you added.
-- **Your Creativity Flywheel:** a score for each stage (Capture, Curate, Connect, Cultivate, Create) and the archetype they add up to.
+- **Your note-taking personality,** based on what you did most this year.
 - **A share card** (1080×1350) that you can save to your vault or copy to the clipboard.
 
-## The Creativity Flywheel screen
+## Note-taking personalities
 
-One screen scores your year on the five stages of the [Creativity Flywheel](https://flywheel.practicalpkm.com):
+You get the personality that matches what you did most:
 
-| Stage | What Vault Wrapped counts |
+| Personality | What earns it |
 | --- | --- |
-| Capture | New notes, and the days you added at least one |
-| Curate | New notes you edited again on a later day, and notes with tags or properties |
-| Connect | Links you made, and new notes that link to or are linked from another note |
-| Cultivate | Older notes you came back to and edited, and new notes you were still adding to a week later |
-| Create | Notes of 600 words or more, or notes marked as published (`status: published`, `done` or `shipped`, or a `#published` tag) |
-
-Your weakest stage sets your archetype, using the same six archetypes as the Creativity Flywheel Diagnostic. If every stage scores 70 or more, you're The Prolific Creator. Daily notes count toward Capture, but not toward Curate, Cultivate or Create.
+| The Chronicler | Daily notes make up a big part of your year |
+| The Weaver | Lots of links between your notes |
+| The Wordsmith | Long notes, 400 words or more on average |
+| The Gatherer | Lots of images and files saved alongside your notes |
+| The Curator | Most of your notes are tagged or have properties |
+| The Gardener | A long streak of days with new notes |
+| The Explorer | You're just getting started (fewer than 10 new notes) |
 
 ## How it works out when a note was created
 

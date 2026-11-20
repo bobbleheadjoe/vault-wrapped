@@ -11,8 +11,8 @@ These scripts run the plugin in a hidden, throwaway Obsidian instance against a 
 5. Run, in order:
    - `node cdp.mjs 9381 js/hide.js` (do this straight away)
    - `node cdp.mjs 9381 js/enable.js`
-   - `node cdp.mjs 9381 js/stats.js > stats_out.json`, then `python3 compare.py <scratch>/vaults/ground_truth.json stats_out.json` (exits non-zero on any mismatch, including the five Flywheel scores and the archetype)
-   - `node slides.mjs 9381 shots intro notes words rhythm links tags firsts flywheel share`
+   - `node cdp.mjs 9381 js/stats.js > stats_out.json`, then `python3 compare.py <scratch>/vaults/ground_truth.json stats_out.json` (exits non-zero on any mismatch, including the personality)
+   - `node slides.mjs 9381 shots intro notes words rhythm links tags firsts personality share`
    - `node cdp.mjs 9381 js/save.js` saves the card into the vault
    - `node cdp.mjs 9381 js/year2025.js` checks switching years
    - `node cdp.mjs 9381 js/reload.js` reloads the plugin after a rebuild (copy `main.js`, `manifest.json` and `styles.css` into the vault's `.obsidian/plugins/vault-wrapped/` first)

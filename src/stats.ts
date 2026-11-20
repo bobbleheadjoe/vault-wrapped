@@ -1,11 +1,14 @@
 import { App, CachedMetadata, TFile, getAllTags, moment } from "obsidian";
 import { DateResolver, DateSource, Moment, getDailyConfig, getTemplateFolders } from "./dates";
 import { countWords } from "./word-count";
-import { BENCHMARKS, FlywheelResult, scoreFlywheel } from "./flywheel";
+import { Personality, pickPersonality } from "./personality";
 import { WrappedSettings, parseList } from "./settings";
 
 /** A day where at least this many notes only have file-system dates looks like an import or a sync, not writing. */
 export const BULK_DAY_MIN = 50;
+
+/** A new note still being edited this many days after it was created counts as one you kept growing. */
+export const GROW_DAYS = 7;
 
 export interface NoteEntry {
 	file: TFile;
@@ -70,15 +73,10 @@ export interface WrappedStats {
 	olderRevisited: number;
 	grownNew: number;
 	oldestRevisited: (NoteRef & { year: number }) | null;
-	nonDailyNotes: number;
-	// Create
-	pieces: number;
-	published: number;
-	biggestPiece: (NoteRef & { words: number }) | null;
 	skippedBulk: { date: string; count: number }[];
 	skippedBulkEdits: number;
 	sources: Record<DateSource, number>;
-	flywheel: FlywheelResult;
+	personality: Personality;
 }
 
 const DAY = "YYYY-MM-DD";
@@ -147,21 +145,6 @@ function ref(file: TFile): NoteRef {
 
 /** Frontmatter keys that don't count as curating a note. */
 const PASSIVE_PROPS = new Set(["position", "aliases", "alias", "cssclasses", "cssclass", "tags", "tag", "date", "updated", "modified", "last modified", "date modified"]);
-const DONE_STATUSES = new Set(["published", "shipped", "posted", "done", "complete", "completed", "finished"]);
-const DONE_TAGS = new Set(["#published", "#shipped", "#posted"]);
-
-function isPublished(cache: CachedMetadata | null, tags: Set<string>): boolean {
-	for (const t of tags) if (DONE_TAGS.has(t)) return true;
-	const fm = cache?.frontmatter;
-	if (!fm) return false;
-	for (const [key, value] of Object.entries(fm)) {
-		const k = key.toLowerCase();
-		if ((k === "published" || k === "publish" || k === "shipped") && value === true) return true;
-		if (k === "status" && typeof value === "string" && DONE_STATUSES.has(value.trim().toLowerCase())) return true;
-	}
-	return false;
-}
-
 function lowerTags(cache: CachedMetadata | null): Set<string> {
 	const out = new Set<string>();
 	if (cache) for (const t of getAllTags(cache) ?? []) out.add(t.toLowerCase());
@@ -175,7 +158,6 @@ export async function computeStats(
 	wordCache: Map<string, number>,
 	onProgress?: (done: number, total: number) => void,
 ): Promise<WrappedStats> {
-	const B = BENCHMARKS;
 	const yearStart = moment({ year, month: 0, day: 1 }).valueOf();
 	const yearEnd = moment({ year: year + 1, month: 0, day: 1 }).valueOf();
 	const inYear = index.notes.filter((n) => n.created.year() === year && !isBulk(index, n));
@@ -210,7 +192,6 @@ export async function computeStats(
 	let refined = 0;
 	let organized = 0;
 	let grownNew = 0;
-	const pieceCandidates: { n: NoteEntry; published: boolean }[] = [];
 
 	for (const n of inYear) {
 		perMonth[n.created.month()]++;
@@ -251,8 +232,7 @@ export async function computeStats(
 				(k) => !PASSIVE_PROPS.has(k.toLowerCase()) && !index.dateProps.has(k.toLowerCase()),
 			);
 			if (tags.size > 0 || activeProps.length > 0) organized++;
-			if (mtime - n.created.valueOf() >= B.growDays * 86_400_000 && !index.bulkEditDays.has(mDay)) grownNew++;
-			pieceCandidates.push({ n, published: isPublished(cache, tags) });
+			if (mtime - n.created.valueOf() >= GROW_DAYS * 86_400_000 && !index.bulkEditDays.has(mDay)) grownNew++;
 		}
 	}
 
@@ -265,8 +245,6 @@ export async function computeStats(
 	let oldestRevisited: WrappedStats["oldestRevisited"] = null;
 	for (const n of older) {
 		if (!oldestRevisited || n.created.year() < oldestRevisited.year) oldestRevisited = { ...ref(n.file), year: n.created.year() };
-		const cache = app.metadataCache.getFileCache(n.file);
-		pieceCandidates.push({ n, published: isPublished(cache, lowerTags(cache)) });
 	}
 
 	// Tags that never appeared in a note created before this year.
@@ -278,8 +256,8 @@ export async function computeStats(
 	let newTags = 0;
 	for (const key of tagCounts.keys()) if (!olderTags.has(key)) newTags++;
 
-	// Words: every new note, plus revisited older notes (to find substantial pieces).
-	const toRead = inYear.length + older.length;
+	// Words in every new note.
+	const toRead = inYear.length;
 	let done = 0;
 	const tick = async () => {
 		done++;
@@ -296,20 +274,6 @@ export async function computeStats(
 		if (w > 0 && (!longestNote || w > longestNote.words)) longestNote = { ...ref(n.file), words: w };
 		await tick();
 	}
-	const inYearSet = new Set(inYear);
-	let pieces = 0;
-	let published = 0;
-	let biggestPiece: WrappedStats["biggestPiece"] = null;
-	for (const c of pieceCandidates) {
-		const w = await words(c.n.file);
-		if (!inYearSet.has(c.n)) await tick();
-		if (c.published) published++;
-		if (c.published || w >= B.pieceWords) {
-			pieces++;
-			if (!biggestPiece || w > biggestPiece.words) biggestPiece = { ...ref(c.n.file), words: w };
-		}
-	}
-
 	// Streaks over days with at least one new note.
 	const days = Object.keys(perDay).sort();
 	let longestStreak: WrappedStats["longestStreak"] = null;
@@ -356,23 +320,9 @@ export async function computeStats(
 	const skippedBulkEdits = [...index.bulkEditDays].filter((d) => d.startsWith(`${year}-`)).length;
 
 	const notesCreated = inYear.length;
-	const nonDailyNotes = index.notes.filter((n) => !n.daily && !isBulk(index, n) && n.created.valueOf() < yearEnd).length;
-	const shareOf = (n: number, of: number) => (of > 0 ? n / of : 0);
-
-	const flywheel = scoreFlywheel({
-		notesCreated,
-		activeDays: days.length,
-		refinedShare: shareOf(refined, curatePool),
-		organizedShare: shareOf(organized, curatePool),
-		connectedShare: shareOf(connected, notesCreated),
-		linksPerNote: shareOf(linksMade, notesCreated),
-		cultivated: older.length + grownNew,
-		nonDailyNotes,
-		pieces,
-	});
 	onProgress?.(toRead, toRead);
 
-	return {
+	const stats: Omit<WrappedStats, "personality"> = {
 		year,
 		vaultName: app.vault.getName(),
 		totalNotes: index.totalNotes,
@@ -402,13 +352,9 @@ export async function computeStats(
 		olderRevisited: older.length,
 		grownNew,
 		oldestRevisited,
-		nonDailyNotes,
-		pieces,
-		published,
-		biggestPiece,
 		skippedBulk,
 		skippedBulkEdits,
 		sources,
-		flywheel,
 	};
+	return { ...stats, personality: pickPersonality(stats) };
 }
