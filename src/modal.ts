@@ -3,7 +3,7 @@ import type VaultWrappedPlugin from "../main";
 import { VaultIndex, WrappedStats, availableYears, buildIndex, computeStats } from "./stats";
 import { canvasToBlob, renderCard } from "./card";
 import { fmt, monthName, niceDate, plural, weekdayName, wordsComparison } from "./format";
-import { BENCHMARKS, DIAGNOSTIC_URL, STAGES, STAGE_ORDER, StageId } from "./flywheel";
+import { DIAGNOSTIC_URL, STAGES, STAGE_ORDER } from "./flywheel";
 
 interface Slide {
 	id: string;
@@ -187,14 +187,13 @@ export class WrappedModal extends Modal {
 			slides.push({ id: "empty", variant: 1, render: (el) => this.empty(el, s) });
 			return slides;
 		}
-		slides.push({ id: "capture", variant: 1, render: (el) => this.capture(el, s) });
-		slides.push({ id: "curate", variant: 2, render: (el) => this.curate(el, s) });
-		slides.push({ id: "connect", variant: 3, render: (el) => this.connect(el, s) });
-		slides.push({ id: "cultivate", variant: 1, render: (el) => this.cultivate(el, s) });
-		slides.push({ id: "create", variant: 2, render: (el) => this.create(el, s) });
+		slides.push({ id: "notes", variant: 1, render: (el) => this.notes(el, s) });
+		if (s.wordsWritten > 0) slides.push({ id: "words", variant: 2, render: (el) => this.words(el, s) });
 		slides.push({ id: "rhythm", variant: 3, render: (el) => this.rhythm(el, s) });
+		if (s.linksMade > 0) slides.push({ id: "links", variant: 1, render: (el) => this.links(el, s) });
+		if (s.topTags.length) slides.push({ id: "tags", variant: 2, render: (el) => this.tags(el, s) });
+		slides.push({ id: "firsts", variant: 3, render: (el) => this.firsts(el, s) });
 		slides.push({ id: "flywheel", variant: 0, render: (el) => this.flywheel(el, s) });
-		slides.push({ id: "next", variant: 1, render: (el) => this.nextTurn(el, s) });
 		slides.push({ id: "share", variant: 4, render: (el) => this.share(el, s) });
 		return slides;
 	}
@@ -202,7 +201,7 @@ export class WrappedModal extends Modal {
 	private intro(el: HTMLElement, s: WrappedStats) {
 		this.label(el, "Vault Wrapped");
 		el.createDiv({ cls: "vw-title", text: `Your ${s.year} in Obsidian` });
-		this.sub(el, `How ${s.vaultName} spun the Creativity Flywheel this year: capture, curate, connect, cultivate, create.`);
+		this.sub(el, `A look back at ${s.vaultName}.`);
 		if (this.years.length > 1) {
 			const row = el.createDiv("vw-year-row");
 			row.createSpan({ text: "Year" });
@@ -222,105 +221,42 @@ export class WrappedModal extends Modal {
 		this.sub(el, "Pick another year on the first slide, or check the excluded folders in the plugin settings.");
 	}
 
-	/** Shared header and strength meter for the five stage slides. */
-	private stageSlide(el: HTMLElement, s: WrappedStats, id: StageId, body: (el: HTMLElement) => void) {
-		const stage = STAGES[id];
-		const head = el.createDiv("vw-stage-head");
-		const icon = head.createSpan("vw-stage-icon");
-		setIcon(icon, stage.icon);
-		head.createSpan({ cls: "vw-label", text: `${STAGE_ORDER.indexOf(id) + 1} of 5 · ${stage.label}` });
-		el.createDiv({ cls: "vw-stage-desc", text: stage.desc });
-		body(el);
-		const meter = el.createDiv("vw-meter");
-		const top = meter.createDiv("vw-meter-top");
-		top.createSpan({ text: `${stage.label} strength` });
-		top.createSpan({ cls: "vw-meter-score", text: `${s.flywheel.scores[id]}` });
-		meter.createDiv("vw-meter-track").createDiv("vw-meter-fill").style.width = `${s.flywheel.scores[id]}%`;
-	}
-
-	private capture(el: HTMLElement, s: WrappedStats) {
-		this.stageSlide(el, s, "capture", (el) => {
-			this.big(el, s.notesCreated, plural(s.notesCreated, "new note", "new notes"));
-			const extra = s.attachments ? `, plus ${fmt(s.attachments)} ${plural(s.attachments, "image or file", "images and files")}` : "";
-			this.sub(el, `You captured something on ${fmt(s.activeDays)} ${plural(s.activeDays, "day", "days")}${extra}.`);
-			const bars = el.createDiv("vw-bars");
-			const max = Math.max(1, ...s.perMonth);
-			s.perMonth.forEach((count, i) => {
-				const col = bars.createDiv("vw-bar-col");
-				const bar = col.createDiv({ cls: count ? "vw-bar" : "vw-bar is-empty" });
-				bar.style.height = `${Math.max(3, (count / max) * 100)}%`;
-				bar.setAttr("aria-label", `${monthName(i)}: ${count}`);
-				col.createDiv({ cls: "vw-bar-label", text: "JFMAMJJASOND"[i] });
-			});
-			if (s.busiestMonth) {
-				this.sub(el, `${monthName(s.busiestMonth.month)} was your busiest month, with ${fmt(s.busiestMonth.count)} new ${plural(s.busiestMonth.count, "note", "notes")}.`);
-			}
+	private notes(el: HTMLElement, s: WrappedStats) {
+		this.label(el, "This year you created");
+		this.big(el, s.notesCreated, plural(s.notesCreated, "new note", "new notes"));
+		if (s.totalNotes > s.notesCreated) {
+			const pct = Math.max(1, Math.round((s.notesCreated / s.totalNotes) * 100));
+			this.sub(el, `That's ${pct}% of everything in your vault.`);
+		} else {
+			this.sub(el, "Your whole vault started this year.");
+		}
+		const bars = el.createDiv("vw-bars");
+		const max = Math.max(1, ...s.perMonth);
+		s.perMonth.forEach((count, i) => {
+			const col = bars.createDiv("vw-bar-col");
+			const bar = col.createDiv({ cls: count ? "vw-bar" : "vw-bar is-empty" });
+			bar.style.height = `${Math.max(3, (count / max) * 100)}%`;
+			bar.setAttr("aria-label", `${monthName(i)}: ${count}`);
+			col.createDiv({ cls: "vw-bar-label", text: "JFMAMJJASOND"[i] });
 		});
-	}
-
-	private curate(el: HTMLElement, s: WrappedStats) {
-		this.stageSlide(el, s, "curate", (el) => {
-			const pct = s.curatePool ? Math.round((s.refined / s.curatePool) * 100) : 0;
-			this.big(el, pct, "of your new notes got a second pass", "%");
-			const org = s.curatePool ? Math.round((s.organized / s.curatePool) * 100) : 0;
-			this.sub(el, `You came back and edited them on a later day. ${org}% are tagged or have properties.`);
-			if (s.topTags.length) {
-				const list = el.createDiv("vw-tags");
-				const max = s.topTags[0].count;
-				for (const t of s.topTags.slice(0, 3)) {
-					const row = list.createDiv("vw-tag-row");
-					row.createDiv({ cls: "vw-tag-name", text: "#" + t.tag.replace(/^#/, "") });
-					row.createDiv("vw-tag-track").createDiv("vw-tag-fill").style.width = `${Math.max(4, (t.count / max) * 100)}%`;
-					row.createDiv({ cls: "vw-tag-count", text: fmt(t.count) });
-				}
-			}
-		});
-	}
-
-	private connect(el: HTMLElement, s: WrappedStats) {
-		this.stageSlide(el, s, "connect", (el) => {
-			this.big(el, s.linksMade, plural(s.linksMade, "link made", "links made"));
-			const pct = Math.round((s.connected / s.notesCreated) * 100);
-			this.sub(el, `${pct}% of your new notes link to, or are linked from, another note.`);
-			if (s.topLinked) {
-				const box = el.createDiv("vw-feature");
-				box.createDiv({ cls: "vw-feature-label", text: "Your most-linked note this year" });
-				this.noteLink(box.createDiv("vw-feature-title"), s.topLinked.title, s.topLinked.path);
-				box.createDiv({ cls: "vw-feature-sub", text: `Linked from ${fmt(s.topLinked.count)} new notes` });
-			}
-		});
-	}
-
-	private cultivate(el: HTMLElement, s: WrappedStats) {
-		this.stageSlide(el, s, "cultivate", (el) => {
-			const total = s.olderRevisited + s.grownNew;
-			this.big(el, total, plural(total, "idea you kept growing", "ideas you kept growing"));
+		if (s.busiestMonth) {
 			this.sub(
 				el,
-				`${fmt(s.olderRevisited)} older ${plural(s.olderRevisited, "note", "notes")} you came back to, and ${fmt(s.grownNew)} new ${plural(s.grownNew, "note", "notes")} you were still adding to a week or more later.`,
+				`Your busiest month was ${monthName(s.busiestMonth.month)}, with ${fmt(s.busiestMonth.count)} new ${plural(s.busiestMonth.count, "note", "notes")}.`,
 			);
-			if (s.oldestRevisited) {
-				const box = el.createDiv("vw-feature");
-				box.createDiv({ cls: "vw-feature-label", text: "The oldest idea you went back to" });
-				this.noteLink(box.createDiv("vw-feature-title"), s.oldestRevisited.title, s.oldestRevisited.path);
-				box.createDiv({ cls: "vw-feature-sub", text: `First written in ${s.oldestRevisited.year}` });
-			}
-		});
+		}
 	}
 
-	private create(el: HTMLElement, s: WrappedStats) {
-		this.stageSlide(el, s, "create", (el) => {
-			this.big(el, s.pieces, plural(s.pieces, "substantial piece", "substantial pieces"));
-			const pub = s.published ? `, including ${fmt(s.published)} marked published or done` : "";
-			this.sub(el, `Notes of ${fmt(BENCHMARKS.pieceWords)}+ words that you wrote or worked on this year${pub}.`);
-			this.sub(el, `In all, you wrote ${fmt(s.wordsWritten)} words in new notes. ${wordsComparison(s.wordsWritten)}`);
-			if (s.biggestPiece) {
-				const line = this.sub(el);
-				line.appendText("Your biggest piece: ");
-				this.noteLink(line, s.biggestPiece.title, s.biggestPiece.path);
-				line.appendText(`, at ${fmt(s.biggestPiece.words)} words.`);
-			}
-		});
+	private words(el: HTMLElement, s: WrappedStats) {
+		this.label(el, "You wrote");
+		this.big(el, s.wordsWritten, "words in new notes");
+		this.sub(el, wordsComparison(s.wordsWritten));
+		if (s.longestNote) {
+			const line = this.sub(el);
+			line.appendText("Your longest note was ");
+			this.noteLink(line, s.longestNote.title, s.longestNote.path);
+			line.appendText(`, at ${fmt(s.longestNote.words)} words.`);
+		}
 	}
 
 	private rhythm(el: HTMLElement, s: WrappedStats) {
@@ -333,9 +269,6 @@ export class WrappedModal extends Modal {
 		if (s.favoriteWeekday) this.sub(el, `${weekdayName(s.favoriteWeekday.weekday)}s were your busiest day of the week.`);
 		if (s.longestStreak && s.longestStreak.days > 1) {
 			this.sub(el, `Your best streak ran from ${niceDate(s.longestStreak.start)} to ${niceDate(s.longestStreak.end)}.`);
-		}
-		if (s.busiestDay && s.busiestDay.count > 1) {
-			this.sub(el, `Your biggest day was ${niceDate(s.busiestDay.date)}, with ${fmt(s.busiestDay.count)} new notes.`);
 		}
 	}
 
@@ -359,6 +292,64 @@ export class WrappedModal extends Modal {
 		}
 	}
 
+	private links(el: HTMLElement, s: WrappedStats) {
+		this.label(el, "You connected ideas");
+		this.big(el, s.linksMade, plural(s.linksMade, "link made", "links made"));
+		this.sub(el, `That's ${(s.linksMade / s.notesCreated).toFixed(1)} links per new note.`);
+		if (s.topLinked) {
+			const box = el.createDiv("vw-feature");
+			box.createDiv({ cls: "vw-feature-label", text: "Your most-linked note this year" });
+			this.noteLink(box.createDiv("vw-feature-title"), s.topLinked.title, s.topLinked.path);
+			box.createDiv({ cls: "vw-feature-sub", text: `Linked from ${fmt(s.topLinked.count)} new notes` });
+		}
+	}
+
+	private tags(el: HTMLElement, s: WrappedStats) {
+		this.label(el, "Your top tags");
+		const list = el.createDiv("vw-tags");
+		const max = s.topTags[0]?.count ?? 1;
+		for (const t of s.topTags) {
+			const row = list.createDiv("vw-tag-row");
+			row.createDiv({ cls: "vw-tag-name", text: "#" + t.tag.replace(/^#/, "") });
+			row.createDiv("vw-tag-track").createDiv("vw-tag-fill").style.width = `${Math.max(4, (t.count / max) * 100)}%`;
+			row.createDiv({ cls: "vw-tag-count", text: fmt(t.count) });
+		}
+		if (s.newTags > 0) {
+			this.sub(el, `You started using ${fmt(s.newTags)} new ${plural(s.newTags, "tag", "tags")} this year.`);
+		}
+	}
+
+	private firsts(el: HTMLElement, s: WrappedStats) {
+		this.label(el, "Firsts and bests");
+		const list = el.createDiv("vw-rows");
+		const row = (label: string) => {
+			const r = list.createDiv("vw-row");
+			r.createDiv({ cls: "vw-row-label", text: label });
+			return r.createDiv("vw-row-value");
+		};
+		if (s.firstNote) {
+			const v = row("First note of the year");
+			v.appendText(`${niceDate(s.firstNote.date)}: `);
+			this.noteLink(v, s.firstNote.title, s.firstNote.path);
+		}
+		if (s.busiestDay) {
+			row("Biggest day").setText(
+				`${niceDate(s.busiestDay.date)}, with ${fmt(s.busiestDay.count)} new ${plural(s.busiestDay.count, "note", "notes")}`,
+			);
+		}
+		if (s.oldestRevisited) {
+			const v = row("Oldest note you came back to");
+			this.noteLink(v, s.oldestRevisited.title, s.oldestRevisited.path);
+			v.appendText(`, from ${s.oldestRevisited.year}`);
+		}
+		const extras: string[] = [];
+		if (s.canvases) extras.push(`${fmt(s.canvases)} ${plural(s.canvases, "canvas", "canvases")}`);
+		if (s.bases) extras.push(`${fmt(s.bases)} ${plural(s.bases, "base", "bases")}`);
+		if (s.attachments) extras.push(`${fmt(s.attachments)} ${plural(s.attachments, "file", "files")}`);
+		if (extras.length) row("Beyond notes").setText(`You also added ${extras.join(", ")}`);
+	}
+
+	/** The one Creativity Flywheel screen: five stage scores and the archetype they add up to. */
 	private flywheel(el: HTMLElement, s: WrappedStats) {
 		const f = s.flywheel;
 		this.label(el, "Your Creativity Flywheel");
@@ -376,23 +367,10 @@ export class WrappedModal extends Modal {
 		el.createDiv({ cls: "vw-title vw-gradient", text: f.archetype.name });
 		el.createDiv({ cls: "vw-tagline", text: f.archetype.tagline });
 		this.sub(el, f.archetype.summary);
-	}
-
-	private nextTurn(el: HTMLElement, s: WrappedStats) {
-		const f = s.flywheel;
-		this.label(el, "Your next turn of the wheel");
-		const focus = f.archetype.stage ?? (f.archetype.id === "starting" ? "capture" : f.bottleneck);
-		const head = el.createDiv("vw-stage-head");
-		setIcon(head.createSpan("vw-stage-icon"), STAGES[focus].icon);
-		head.createSpan({ cls: "vw-next-stage", text: f.isProlific ? "Keep it spinning" : `Focus on ${STAGES[focus].label}` });
-		this.sub(el, f.archetype.fix).addClass("vw-fix");
-		const strong = STAGES[f.strongest].label;
-		if (f.archetype.id !== "starting" && f.strongest !== focus) {
-			this.sub(el, `Your strongest stage this year was ${strong}. Lean on it.`);
-		}
-		const cta = el.createEl("a", { cls: "vw-btn is-primary vw-cta", text: "Take the full Flywheel Diagnostic", href: DIAGNOSTIC_URL });
-		cta.setAttr("target", "_blank");
-		el.createDiv({ cls: "vw-footnote", text: "This is based on what your vault did. The free 3-minute diagnostic asks about the parts a vault can't see, like what you ship." });
+		const more = el.createDiv({ cls: "vw-footnote" });
+		more.appendText("Based on what your vault did this year. ");
+		more.createEl("a", { text: "Take the full Flywheel Diagnostic", href: DIAGNOSTIC_URL });
+		more.appendText(".");
 	}
 
 	private share(el: HTMLElement, s: WrappedStats) {

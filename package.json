@@ -1,7 +1,7 @@
 {
 	"name": "vault-wrapped",
-	"version": "0.1.0",
-	"description": "Your year in Obsidian, scored on the Creativity Flywheel, with a card you can share.",
+	"version": "0.2.0",
+	"description": "Your year in Obsidian: notes, words, streaks, links and your Creativity Flywheel, with a card you can share.",
 	"main": "main.js",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",

@@ -1,20 +1,25 @@
 # Vault Wrapped
 
-Your year in Obsidian, scored on the Creativity Flywheel.
+Your year in Obsidian, wrapped.
 
-Vault Wrapped looks back at everything you added to your vault this year and shows how well each stage of the Creativity Flywheel is turning: Capture, Curate, Connect, Cultivate and Create. You tap through it like a story, find out your Flywheel archetype, and get a card you can share.
+Vault Wrapped looks back at everything you added to your vault this year: how many notes you created, how much you wrote, when you wrote it, and how you connected it all. You tap through it like a story, and at the end you get a card you can share.
 
 ![A Vault Wrapped share card](screenshots/card-test-vault.png)
 
 ## What you get
 
-- **A slide for each Flywheel stage**, with the numbers behind it and a strength score out of 100.
-- **Your writing rhythm:** a heatmap of the year, your best streak and your busiest day of the week.
-- **Your Flywheel archetype:** the same six as the [Creativity Flywheel Diagnostic](https://flywheel.practicalpkm.com), from The Firehose to The Prolific Creator.
-- **Your next turn of the wheel:** one concrete thing to work on, based on your weakest stage.
+- **New notes:** how many you created, what share of your vault that is, and a bar for each month.
+- **Words:** words written in new notes, compared to book pages or novels, plus your longest note.
+- **Rhythm:** a heatmap of the year, your best streak, your daily notes and your busiest day of the week.
+- **Links:** links you made and your most-linked note.
+- **Tags:** your top five tags and how many new tags you started using.
+- **Firsts and bests:** your first note of the year, your biggest day, the oldest note you came back to, and the canvases, bases and files you added.
+- **Your Creativity Flywheel:** a score for each stage (Capture, Curate, Connect, Cultivate, Create) and the archetype they add up to.
 - **A share card** (1080×1350) that you can save to your vault or copy to the clipboard.
 
-## What it measures
+## The Creativity Flywheel screen
+
+One screen scores your year on the five stages of the [Creativity Flywheel](https://flywheel.practicalpkm.com):
 
 | Stage | What Vault Wrapped counts |
 | --- | --- |
@@ -24,7 +29,7 @@ Vault Wrapped looks back at everything you added to your vault this year and sho
 | Cultivate | Older notes you came back to and edited, and new notes you were still adding to a week later |
 | Create | Notes of 600 words or more, or notes marked as published (`status: published`, `done` or `shipped`, or a `#published` tag) |
 
-Daily notes count toward Capture and your rhythm, but not toward Curate, Cultivate or Create. Your weakest stage is your bottleneck, which sets your archetype. If every stage scores 70 or more, you're The Prolific Creator.
+Your weakest stage sets your archetype, using the same six archetypes as the Creativity Flywheel Diagnostic. If every stage scores 70 or more, you're The Prolific Creator. Daily notes count toward Capture, but not toward Curate, Cultivate or Create.
 
 ## How it works out when a note was created
 
@@ -35,7 +40,7 @@ Syncing and copying a vault can reset the dates on your files, so Vault Wrapped 
 3. A date at the start of the file name, like `2026-03-14 Meeting` or a Zettelkasten ID
 4. The file's own dates, as a last resort
 
-If 50 or more notes share a single file date, it treats them as an import or a sync and leaves them out. It does the same when a plugin or a find-and-replace touches 50 or more older notes on one day, so those don't count as notes you revisited. Your templates folder is always skipped.
+If 50 or more notes share a single file date, it treats them as an import or a sync and leaves them out. It does the same when a plugin or a find-and-replace touches 50 or more older notes on one day, so those don't count as notes you came back to. Your templates folder is always skipped, and so are the share cards Vault Wrapped saves.
 
 ## Privacy
 
@@ -67,6 +72,6 @@ Select the gift icon in the ribbon, or run **Vault Wrapped: Open your year in re
 
 ## About
 
-Vault Wrapped is a gift from [Practical PKM](https://practicalpkm.com). Want the full picture? Take the free, 3-minute [Creativity Flywheel Diagnostic](https://flywheel.practicalpkm.com).
+Vault Wrapped is a gift from [Practical PKM](https://practicalpkm.com).
 
 MIT License.

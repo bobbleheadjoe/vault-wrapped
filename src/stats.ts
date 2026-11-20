@@ -54,6 +54,8 @@ export interface WrappedStats {
 	attachments: number;
 	canvases: number;
 	bases: number;
+	firstNote: (NoteRef & { date: string }) | null;
+	longestNote: (NoteRef & { words: number }) | null;
 	// Curate
 	curatePool: number;
 	refined: number;
@@ -287,8 +289,11 @@ export async function computeStats(
 		}
 	};
 	let wordsWritten = 0;
+	let longestNote: WrappedStats["longestNote"] = null;
 	for (const n of inYear) {
-		wordsWritten += await words(n.file);
+		const w = await words(n.file);
+		wordsWritten += w;
+		if (w > 0 && (!longestNote || w > longestNote.words)) longestNote = { ...ref(n.file), words: w };
 		await tick();
 	}
 	const inYearSet = new Set(inYear);
@@ -384,6 +389,8 @@ export async function computeStats(
 		attachments,
 		canvases,
 		bases,
+		firstNote: inYear[0] ? { ...ref(inYear[0].file), date: inYear[0].dayKey } : null,
+		longestNote,
 		curatePool,
 		refined,
 		organized,

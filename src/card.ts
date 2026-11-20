@@ -1,6 +1,5 @@
 import type { WrappedStats } from "./stats";
-import { fmt, fmtShort, plural } from "./format";
-import { STAGES, STAGE_ORDER } from "./flywheel";
+import { fmt, fmtShort, monthName, plural } from "./format";
 
 export const CARD_W = 1080;
 export const CARD_H = 1350;
@@ -73,45 +72,6 @@ export interface CardOptions {
 	showTitles: boolean;
 }
 
-/** Stage colors step from brand purple to brand blue around the wheel. */
-function stageColor(i: number): string {
-	const t = i / 4;
-	const mix = (a: number, b: number) => Math.round(a + (b - a) * t);
-	return `rgb(${mix(195, 36)}, ${mix(34, 105)}, 255)`;
-}
-
-function drawWheel(ctx: CanvasRenderingContext2D, s: WrappedStats, cx: number, cy: number) {
-	const R = 215;
-	const thick = 50;
-	const span = 62;
-	const rad = (d: number) => (d * Math.PI) / 180;
-	ctx.lineCap = "butt";
-	STAGE_ORDER.forEach((id, i) => {
-		const center = -54 + 72 * i;
-		const from = center - span / 2;
-		const score = s.flywheel.scores[id];
-		ctx.lineWidth = thick;
-		ctx.strokeStyle = "rgba(255,255,255,0.12)";
-		ctx.beginPath();
-		ctx.arc(cx, cy, R, rad(from), rad(from + span));
-		ctx.stroke();
-		if (score > 0) {
-			ctx.strokeStyle = stageColor(i);
-			ctx.beginPath();
-			ctx.arc(cx, cy, R, rad(from), rad(from + (span * score) / 100));
-			ctx.stroke();
-		}
-		const lx = cx + 300 * Math.cos(rad(center));
-		const ly = cy + 300 * Math.sin(rad(center));
-		const c = Math.cos(rad(center));
-		const align: CanvasTextAlign = c > 0.3 ? "left" : c < -0.3 ? "right" : "center";
-		text(ctx, STAGES[id].label, lx, ly - 4, { weight: 700, size: 32, align });
-		text(ctx, String(score), lx, ly + 30, { weight: 600, size: 28, color: MUTED, align });
-	});
-	text(ctx, fmt(s.notesCreated), cx, cy + 12, { weight: 800, size: 92, align: "center" });
-	text(ctx, plural(s.notesCreated, "new note", "new notes"), cx, cy + 56, { weight: 500, size: 28, color: MUTED, align: "center" });
-}
-
 export function renderCard(s: WrappedStats, opts: CardOptions): HTMLCanvasElement {
 	const canvas = document.createElement("canvas");
 	canvas.width = CARD_W;
@@ -129,42 +89,62 @@ export function renderCard(s: WrappedStats, opts: CardOptions): HTMLCanvasElemen
 	ctx.save();
 	// letterSpacing is supported in Chromium-based Obsidian; harmless elsewhere.
 	(ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = "6px";
-	text(ctx, "VAULT WRAPPED", PAD, 128, { weight: 700, size: 28, gradient: true });
+	text(ctx, "VAULT WRAPPED", PAD, 150, { weight: 700, size: 28, gradient: true });
 	ctx.restore();
-	text(ctx, `My ${s.year} in Obsidian`, PAD, 208, { weight: 800, size: 72, maxWidth: CARD_W - PAD * 2 });
+	text(ctx, `My ${s.year} in Obsidian`, PAD, 232, { weight: 800, size: 76, maxWidth: CARD_W - PAD * 2 });
 
-	// Archetype
-	const a = s.flywheel.archetype;
-	text(ctx, a.name, PAD - 2, 318, { weight: 800, size: 86, gradient: true, maxWidth: CARD_W - PAD * 2 });
-	text(ctx, a.tagline, PAD, 372, { weight: 500, size: 34, color: "rgba(255,255,255,0.85)", maxWidth: CARD_W - PAD * 2 });
+	// Hero number
+	text(ctx, fmt(s.notesCreated), PAD - 6, 470, { weight: 800, size: 230, gradient: true });
+	text(ctx, plural(s.notesCreated, "new note", "new notes"), PAD, 540, { weight: 700, size: 46 });
 
-	// Flywheel
-	drawWheel(ctx, s, CARD_W / 2, 735);
-
-	// Stat row
+	// Stat grid
+	const colX = [PAD, CARD_W / 2 + 20];
 	const streak = s.longestStreak?.days ?? 0;
-	const grown = s.olderRevisited + s.grownNew;
-	const row: [string, string][] = [
+	const grid: [string, string][] = [
 		[fmtShort(s.wordsWritten), "words written"],
-		[fmtShort(s.linksMade), plural(s.linksMade, "link made", "links made")],
-		[fmtShort(grown), plural(grown, "idea grown", "ideas grown")],
 		[fmt(streak), "day streak"],
+		[fmtShort(s.linksMade), plural(s.linksMade, "link made", "links made")],
+		[fmt(s.activeDays), plural(s.activeDays, "day with a new note", "days with new notes")],
 	];
-	const colW = (CARD_W - PAD * 2) / 4;
-	row.forEach(([value, label], i) => {
-		const x = PAD + i * colW;
-		text(ctx, value, x, 1160, { weight: 800, size: 62, maxWidth: colW - 12 });
-		text(ctx, label, x, 1200, { weight: 500, size: 24, color: MUTED, maxWidth: colW - 12 });
+	grid.forEach(([value, label], i) => {
+		const x = colX[i % 2];
+		const y = 700 + Math.floor(i / 2) * 150;
+		text(ctx, value, x, y, { weight: 800, size: 84 });
+		text(ctx, label, x, y + 44, { weight: 500, size: 30, color: MUTED, maxWidth: CARD_W / 2 - PAD });
 	});
 
-	if (opts.showTitles && s.topLinked) {
-		text(ctx, `Most-linked note: ${s.topLinked.title}`, PAD, 1256, {
-			weight: 600,
-			size: 28,
-			color: "rgba(255,255,255,0.85)",
-			maxWidth: CARD_W - PAD * 2,
-		});
+	// Notes per month
+	const chartTop = 960;
+	const chartH = 120;
+	const chartW = CARD_W - PAD * 2;
+	const gap = 14;
+	const barW = (chartW - gap * 11) / 12;
+	const max = Math.max(1, ...s.perMonth);
+	const months = "JFMAMJJASOND";
+	for (let i = 0; i < 12; i++) {
+		const h = Math.max(6, (s.perMonth[i] / max) * chartH);
+		const x = PAD + i * (barW + gap);
+		const g = ctx.createLinearGradient(0, chartTop + chartH - h, 0, chartTop + chartH);
+		g.addColorStop(0, PURPLE);
+		g.addColorStop(1, BLUE);
+		ctx.fillStyle = s.perMonth[i] ? g : "rgba(255,255,255,0.14)";
+		roundRect(ctx, x, chartTop + chartH - h, barW, h, 8);
+		ctx.fill();
+		text(ctx, months[i], x + barW / 2, chartTop + chartH + 40, { weight: 600, size: 24, color: MUTED, align: "center" });
 	}
+
+	// Two highlights
+	const lowerY = 1196;
+	const colW = CARD_W / 2 - PAD - 10;
+	const highlights: [string, string][] = [];
+	if (s.busiestMonth) highlights.push(["Busiest month", monthName(s.busiestMonth.month)]);
+	if (opts.showTitles && s.topLinked) highlights.push(["Most-linked note", s.topLinked.title]);
+	else if (s.topTags.length) highlights.push(["Top tag", "#" + s.topTags[0].tag.replace(/^#/, "")]);
+	else if (s.busiestDay) highlights.push(["Biggest day", `${fmt(s.busiestDay.count)} notes`]);
+	highlights.slice(0, 2).forEach(([label, value], i) => {
+		text(ctx, label, colX[i], lowerY, { weight: 500, size: 28, color: MUTED });
+		text(ctx, value, colX[i], lowerY + 62, { weight: 800, size: 52, gradient: i === 0, maxWidth: colW });
+	});
 
 	// Footer
 	text(ctx, "Made with Vault Wrapped  ·  practicalpkm.com", CARD_W / 2, CARD_H - 40, {

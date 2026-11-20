@@ -476,69 +476,7 @@
 	}
 }
 
-/* Flywheel stage slides */
-.vw-stage-head {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-}
-
-.vw-stage-icon {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 34px;
-	height: 34px;
-	border-radius: 10px;
-	background: var(--vw-gradient);
-	color: #fff;
-}
-
-.vw-stage-icon svg {
-	width: 18px;
-	height: 18px;
-}
-
-.vw-stage-desc {
-	font-size: 26px;
-	font-weight: 800;
-	line-height: 1.15;
-	margin-bottom: 4px;
-}
-
-.vw-meter {
-	margin-top: 10px;
-}
-
-.vw-meter-top {
-	display: flex;
-	justify-content: space-between;
-	font-size: 12px;
-	font-weight: 700;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-	color: var(--vw-muted);
-	margin-bottom: 6px;
-}
-
-.vw-meter-score {
-	color: #fff;
-}
-
-.vw-meter-track {
-	height: 8px;
-	border-radius: 4px;
-	background: rgba(255, 255, 255, 0.12);
-	overflow: hidden;
-}
-
-.vw-meter-fill {
-	height: 100%;
-	border-radius: 4px;
-	background: var(--vw-gradient);
-}
-
-/* Flywheel summary */
+/* Flywheel screen */
 .vw-wheel-bars {
 	display: flex;
 	flex-direction: column;
@@ -589,28 +527,4 @@
 	font-size: 18px;
 	font-weight: 700;
 	line-height: 1.3;
-}
-
-/* Next turn */
-.vw-next-stage {
-	font-size: 26px;
-	font-weight: 800;
-}
-
-.vw-fix {
-	font-size: 17px;
-	color: rgba(255, 255, 255, 0.88);
-}
-
-.vault-wrapped-modal a.vw-btn {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	height: 44px;
-	border-radius: 999px;
-	font-weight: 700;
-	text-decoration: none;
-	background: #fff;
-	color: #000;
-	margin-top: 6px;
 }
