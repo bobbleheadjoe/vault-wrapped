@@ -15,7 +15,7 @@ These scripts run the plugin in a hidden, throwaway Obsidian instance against a 
    - `node slides.mjs 9381 shots intro notes words rhythm links tags firsts numbers personality share`
    - `node cdp.mjs 9381 js/save.js` saves the card into the vault
    - `node cdp.mjs 9381 js/year2025.js` checks switching years
-   - `node cdp.mjs 9381 js/fit.js` opens the modal at three window sizes and lists any slide that's cut off (`cutOff` should be empty every time, and the two small windows should report `scaled: true`)
+   - `node cdp.mjs 9381 js/fit.js` opens the modal at four window sizes. `needsScroll` should be empty every time, the two short windows should report `wide: true`, and the text sizes should stay 14px and 16px (text is never shrunk to fit: a scaled-down version was unreadable in a 1204 x 642 window). Then look at the slides at real size: run `slides.mjs` with the window set to 1204 x 642 and view the shots at half their pixel size.
    - `node cdp.mjs 9381 js/reload.js` reloads the plugin after a rebuild (copy `main.js`, `manifest.json` and `styles.css` into the vault's `.obsidian/plugins/vault-wrapped/` first)
 6. Quit: `node cdp.mjs 9381 js/quit.js`
 

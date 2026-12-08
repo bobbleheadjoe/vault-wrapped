@@ -1,7 +1,7 @@
 {
 	"id": "vault-wrapped",
 	"name": "Vault Wrapped",
-	"version": "0.5.2",
+	"version": "0.5.3",
 	"minAppVersion": "1.5.7",
 	"description": "Your year in Obsidian: notes, words, streaks, links and your note-taking personality, with a card you can share.",
 	"author": "Mike Schmitz",

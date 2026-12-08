@@ -88,6 +88,8 @@ export interface WrappedStats {
 	organized: number;
 	topTags: { tag: string; count: number }[];
 	newTags: number;
+	/** The most-used tags that first appeared this year. */
+	topNewTags: { tag: string; count: number }[];
 	// Connect
 	linksMade: number;
 	connected: number;
@@ -366,8 +368,10 @@ export async function computeStats(
 		if (n.created.valueOf() >= yearStart) continue;
 		for (const t of lowerTags(app.metadataCache.getFileCache(n.file))) olderTags.add(t);
 	}
-	let newTags = 0;
-	for (const key of tagCounts.keys()) if (!olderTags.has(key)) newTags++;
+	const newTagList: { tag: string; count: number }[] = [];
+	for (const [key, entry] of tagCounts) if (!olderTags.has(key)) newTagList.push(entry);
+	const newTags = newTagList.length;
+	const topNewTags = newTagList.sort((a, b) => b.count - a.count).slice(0, 5);
 
 	// Words in every new note.
 	const toRead = inYear.length;
@@ -458,6 +462,7 @@ export async function computeStats(
 		organized,
 		topTags: [...tagCounts.values()].sort((a, b) => b.count - a.count).slice(0, 5),
 		newTags,
+		topNewTags,
 		linksMade,
 		connected,
 		topLinked,

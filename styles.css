@@ -9,8 +9,6 @@
 	width: min(440px, 94vw);
 	height: min(820px, 92vh);
 	max-height: none;
-	/* set by the modal when the window is too short for the slides (see fit() in src/modal.ts) */
-	zoom: var(--vw-zoom, 1);
 	padding: 0;
 	background: #000;
 	color: #fff;
@@ -20,10 +18,9 @@
 	font-family: var(--vw-font);
 }
 
-/* scaled to fit: the full 440 x 820 layout, shrunk as one piece */
-.vault-wrapped-modal.is-scaled {
-	width: 440px;
-	height: 820px;
+/* A short, wide window gets a wide modal (see fit() in src/modal.ts). Text sizes never change. */
+.vault-wrapped-modal.is-wide {
+	width: min(780px, 94vw);
 }
 
 .vault-wrapped-modal .modal-title,
@@ -82,13 +79,24 @@
 .vw-slide {
 	position: absolute;
 	inset: 0;
+	overflow: hidden;
+	animation: vw-in 0.45s ease both;
+}
+
+/* The content. It scrolls only when a window is too small to show a slide at full size. */
+.vw-body {
+	position: absolute;
+	inset: 0;
 	padding: 64px 30px 34px;
 	display: flex;
 	flex-direction: column;
-	justify-content: center;
+	justify-content: safe center;
 	gap: 14px;
-	overflow: hidden;
-	animation: vw-in 0.45s ease both;
+	overflow-y: auto;
+}
+
+.is-wide .vw-body {
+	padding: 56px 44px 30px;
 }
 
 .vw-slide::before {
@@ -99,7 +107,7 @@
 	pointer-events: none;
 }
 
-.vw-slide > * {
+.vw-body > * {
 	position: relative;
 }
 
@@ -355,7 +363,25 @@
 	color: var(--vw-muted);
 }
 
-/* Tags */
+/* Tags: the top tags, then the top new ones. Side by side in the wide layout. */
+.vw-tag-cols {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 30px;
+}
+
+.is-wide .vw-tag-cols {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 44px;
+}
+
+.vw-tag-col {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	min-width: 0;
+}
+
 .vw-tags {
 	display: flex;
 	flex-direction: column;
@@ -420,11 +446,18 @@
 	overflow-wrap: anywhere;
 }
 
-/* Share */
-.vw-share {
+/* Share: the label, the card, then the controls. */
+.vw-share .vw-body {
 	justify-content: flex-start;
-	overflow-y: auto;
 	cursor: default;
+}
+
+.vw-share-side {
+	display: contents;
+}
+
+.vw-share .vw-label {
+	order: -1;
 }
 
 .vw-card {
@@ -433,6 +466,35 @@
 	align-self: center;
 	border-radius: 12px;
 	border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* Wide layout: the card fills the height on the left, the controls sit beside it. */
+.is-wide .vw-share .vw-body {
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	gap: 40px;
+}
+
+.is-wide .vw-card {
+	flex: none;
+	width: auto;
+	max-width: none;
+	height: 100%;
+	aspect-ratio: 4 / 5;
+}
+
+.is-wide .vw-share-side {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	flex: 1 1 0;
+	min-width: 0;
+	max-width: 300px;
+}
+
+.is-wide .vw-share .vw-label {
+	order: 0;
 }
 
 .vw-toggle {
@@ -446,11 +508,12 @@
 
 .vw-actions {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 10px;
 }
 
 .vault-wrapped-modal button.vw-btn {
-	flex: 1;
+	flex: 1 1 110px;
 	height: 42px;
 	border-radius: 999px;
 	font-weight: 700;
@@ -496,6 +559,10 @@
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 10px;
 	margin: 4px 0 6px;
+}
+
+.is-wide .vw-tiles {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .vw-tile {

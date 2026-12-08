@@ -10,9 +10,10 @@ interface Slide {
 	render: (el: HTMLElement, s: WrappedStats) => void;
 }
 
-/** The slides are laid out for a window this size. */
-const DESIGN_W = 440;
-const DESIGN_H = 820;
+/** The tall layout needs this much height to show its biggest slides (the share card, the vault totals). */
+const TALL_MIN_HEIGHT = 730;
+/** The wide layout needs at least this much width. */
+const WIDE_MIN_WIDTH = 700;
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
@@ -43,15 +44,13 @@ export class WrappedModal extends Modal {
 	}
 
 	/**
-	 * In an Obsidian window too short for the slides, scale the whole thing down so nothing is cut off at the bottom.
-	 * Phones are narrow rather than short, so they keep the layout that follows the screen width.
+	 * A short, wide Obsidian window (a laptop, a screen recording) gets the wide layout: the same text sizes, with the
+	 * big slides laid out sideways so nothing is cut off at the bottom. Text is never shrunk to fit.
 	 */
 	private fit = () => {
 		const win = this.modalEl.win;
-		const scale = Math.min(1, (win.innerHeight * 0.92) / DESIGN_H);
-		const scaled = scale < 1 && win.innerWidth * 0.94 >= DESIGN_W * scale;
-		this.modalEl.toggleClass("is-scaled", scaled);
-		this.modalEl.style.setProperty("--vw-zoom", scaled ? scale.toFixed(4) : "1");
+		const wide = win.innerHeight * 0.92 < TALL_MIN_HEIGHT && win.innerWidth * 0.94 >= WIDE_MIN_WIDTH;
+		this.modalEl.toggleClass("is-wide", wide);
 	};
 
 	onOpen() {
@@ -97,9 +96,10 @@ export class WrappedModal extends Modal {
 		this.progress.empty();
 		this.stage.empty();
 		const loading = this.stage.createDiv("vw-slide vw-v0 vw-loading");
-		loading.createDiv({ cls: "vw-label", text: "Vault Wrapped" });
-		loading.createDiv({ cls: "vw-title", text: `Unwrapping ${this.year}…` });
-		const status = loading.createDiv({ cls: "vw-sub" });
+		const loadingBody = loading.createDiv("vw-body");
+		loadingBody.createDiv({ cls: "vw-label", text: "Vault Wrapped" });
+		loadingBody.createDiv({ cls: "vw-title", text: `Unwrapping ${this.year}…` });
+		const status = loadingBody.createDiv({ cls: "vw-sub" });
 
 		try {
 			// Let the loading screen paint before the heavy lifting starts.
@@ -150,8 +150,9 @@ export class WrappedModal extends Modal {
 		this.current = i;
 		const slide = this.slides[i];
 		this.stage.empty();
+		// The slide holds the background; the body holds the content and scrolls if a window is too small even for that.
 		const el = this.stage.createDiv({ cls: `vw-slide vw-v${slide.variant} vw-${slide.id}` });
-		slide.render(el, stats);
+		slide.render(el.createDiv("vw-body"), stats);
 		this.renderProgress();
 		this.animateCounts(el);
 	}
@@ -342,17 +343,23 @@ export class WrappedModal extends Modal {
 	}
 
 	private tags(el: HTMLElement, s: WrappedStats) {
-		this.label(el, "Your top tags");
-		const list = el.createDiv("vw-tags");
-		const max = s.topTags[0]?.count ?? 1;
-		for (const t of s.topTags) {
-			const row = list.createDiv("vw-tag-row");
-			row.createDiv({ cls: "vw-tag-name", text: "#" + t.tag.replace(/^#/, "") });
-			row.createDiv("vw-tag-track").createDiv("vw-tag-fill").style.width = `${Math.max(4, (t.count / max) * 100)}%`;
-			row.createDiv({ cls: "vw-tag-count", text: fmt(t.count) });
-		}
-		if (s.newTags > 0) {
-			this.sub(el, `You started using ${fmt(s.newTags)} new ${plural(s.newTags, "tag", "tags")} this year.`);
+		const cols = el.createDiv("vw-tag-cols");
+		const list = (title: string, tags: { tag: string; count: number }[], note?: string) => {
+			const col = cols.createDiv("vw-tag-col");
+			this.label(col, title);
+			const rows = col.createDiv("vw-tags");
+			const max = tags[0]?.count ?? 1;
+			for (const t of tags) {
+				const row = rows.createDiv("vw-tag-row");
+				row.createDiv({ cls: "vw-tag-name", text: "#" + t.tag.replace(/^#/, "") });
+				row.createDiv("vw-tag-track").createDiv("vw-tag-fill").style.width = `${Math.max(4, (t.count / max) * 100)}%`;
+				row.createDiv({ cls: "vw-tag-count", text: fmt(t.count) });
+			}
+			if (note) this.sub(col, note);
+		};
+		list("Your top tags", s.topTags);
+		if (s.topNewTags.length) {
+			list("Your top new tags", s.topNewTags, `You started using ${fmt(s.newTags)} new ${plural(s.newTags, "tag", "tags")} this year.`);
 		}
 	}
 
@@ -427,15 +434,17 @@ export class WrappedModal extends Modal {
 	}
 
 	private share(el: HTMLElement, s: WrappedStats) {
-		this.label(el, "Share your year");
+		// The card, then everything else in one group, so the wide layout can put them side by side.
 		const preview = el.createEl("img", { cls: "vw-card", attr: { alt: `Vault Wrapped card for ${s.year}` } });
+		const side = el.createDiv("vw-share-side");
+		this.label(side, "Share your year");
 		const refresh = () => {
 			preview.src = renderCard(s, { showTitles: this.showTitles }).toDataURL("image/png");
 		};
 		refresh();
 
 		if (s.topLinked) {
-			const toggle = el.createEl("label", { cls: "vw-toggle" });
+			const toggle = side.createEl("label", { cls: "vw-toggle" });
 			const box = toggle.createEl("input", { type: "checkbox" });
 			box.checked = this.showTitles;
 			toggle.appendText(" Show my most-linked note's title");
@@ -445,7 +454,7 @@ export class WrappedModal extends Modal {
 			});
 		}
 
-		const actions = el.createDiv("vw-actions");
+		const actions = side.createDiv("vw-actions");
 		const save = actions.createEl("button", { cls: "vw-btn is-primary", text: "Save image" });
 		save.addEventListener("click", () => void this.saveImage(s));
 		const copy = actions.createEl("button", { cls: "vw-btn", text: "Copy image" });
@@ -453,18 +462,18 @@ export class WrappedModal extends Modal {
 
 		if (s.skippedBulk.length === 1) {
 			const b = s.skippedBulk[0];
-			el.createDiv({
+			side.createDiv({
 				cls: "vw-footnote",
 				text: `Skipped ${fmt(b.count)} notes dated ${niceDate(b.date)}. They look like an import or a sync rather than new notes.`,
 			});
 		} else if (s.skippedBulk.length > 1) {
 			const total = s.skippedBulk.reduce((sum, b) => sum + b.count, 0);
-			el.createDiv({
+			side.createDiv({
 				cls: "vw-footnote",
 				text: `Skipped ${fmt(total)} notes from ${fmt(s.skippedBulk.length)} days that look like imports or syncs rather than new notes.`,
 			});
 		}
-		const credit = el.createDiv({ cls: "vw-footnote" });
+		const credit = side.createDiv({ cls: "vw-footnote" });
 		credit.appendText("Vault Wrapped is a gift from ");
 		credit.createEl("a", { text: "Practical PKM", href: "https://practicalpkm.com" });
 		credit.appendText(".");
