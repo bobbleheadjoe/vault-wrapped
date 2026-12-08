@@ -14,6 +14,18 @@ export interface DailyConfig {
 }
 
 const MIN_YEAR = 1990;
+const MIN_FILE_MS = Date.UTC(MIN_YEAR, 0, 1);
+
+/**
+ * A usable file time in milliseconds, or 0 when there isn't one.
+ * Some sync and copy tools write the time in seconds where milliseconds belong, which dates the file to
+ * January 1970. Read as seconds those are real dates, so they're converted. Anything else that early is dropped.
+ */
+export function fileTime(t: number): number {
+	if (t >= MIN_FILE_MS) return t;
+	const fromSeconds = t * 1000;
+	return fromSeconds >= MIN_FILE_MS && fromSeconds <= Date.now() + 86_400_000 ? fromSeconds : 0;
+}
 
 const PROPERTY_FORMATS = [
 	moment.ISO_8601,
@@ -173,20 +185,26 @@ export class DateResolver {
 		return null;
 	}
 
-	/** The file system's creation date. A file can't be created after it was last modified, so take the earlier one. */
-	static fileDate(file: TFile): Moment {
-		const { ctime, mtime } = file.stat;
-		const t = ctime > 0 && mtime > 0 ? Math.min(ctime, mtime) : Math.max(ctime, mtime);
-		return moment(t);
+	/**
+	 * The file system's creation date, or null if the file has no usable date.
+	 * A file can't be created after it was last modified, so take the earlier one.
+	 */
+	static fileDate(file: TFile): Moment | null {
+		const c = fileTime(file.stat.ctime);
+		const m = fileTime(file.stat.mtime);
+		const t = c > 0 && m > 0 ? Math.min(c, m) : Math.max(c, m);
+		return t > 0 ? moment(t) : null;
 	}
 
-	resolve(file: TFile): { created: Moment; source: DateSource; daily: boolean } {
+	/** Null when nothing says when the note was created: no property, no dated name and no usable file date. */
+	resolve(file: TFile): { created: Moment; source: DateSource; daily: boolean } | null {
 		const daily = this.dailyDate(file);
 		const prop = this.propertyDate(file);
 		if (prop) return { created: prop, source: "property", daily: !!daily };
 		if (daily) return { created: daily, source: "daily", daily: true };
 		const name = this.filenameDate(file);
 		if (name) return { created: name, source: "filename", daily: false };
-		return { created: DateResolver.fileDate(file), source: "file", daily: false };
+		const fileDate = DateResolver.fileDate(file);
+		return fileDate ? { created: fileDate, source: "file", daily: false } : null;
 	}
 }

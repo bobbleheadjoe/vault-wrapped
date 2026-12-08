@@ -20,11 +20,13 @@ export interface NoteEntry {
 
 export interface OtherEntry {
 	file: TFile;
-	created: Moment;
+	created: Moment | null;
 }
 
 export interface VaultIndex {
 	notes: NoteEntry[];
+	/** Notes with no usable creation date. They count toward the all-time totals but never toward a year. */
+	undated: TFile[];
 	others: OtherEntry[];
 	/** Days (YYYY-MM-DD) whose file-dated notes look like a bulk import. */
 	bulkDays: Map<string, number>;
@@ -121,6 +123,7 @@ export async function buildIndex(
 	const resolver = new DateResolver(app, propNames, getDailyConfig(app));
 
 	const notes: NoteEntry[] = [];
+	const undated: TFile[] = [];
 	const all = app.vault.getMarkdownFiles();
 	for (let i = 0; i < all.length; i++) {
 		const file = all[i];
@@ -130,6 +133,10 @@ export async function buildIndex(
 		}
 		if (excluded(file.path)) continue;
 		const r = resolver.resolve(file);
+		if (!r) {
+			undated.push(file);
+			continue;
+		}
 		notes.push({ file, created: r.created, dayKey: dayKeyOf(r.created.valueOf()), source: r.source, daily: r.daily });
 	}
 	onProgress?.(all.length, all.length);
@@ -158,7 +165,7 @@ export async function buildIndex(
 	}
 
 	const dateProps = new Set(propNames.map((p) => p.toLowerCase()));
-	return { notes, others, bulkDays, bulkEditDays, dateProps, isExcluded: excluded, totalNotes: notes.length };
+	return { notes, undated, others, bulkDays, bulkEditDays, dateProps, isExcluded: excluded, totalNotes: notes.length + undated.length };
 }
 
 /** Years that have at least one counted note, newest first. */
@@ -205,16 +212,20 @@ export async function snapshot(app: App, index: VaultIndex): Promise<VaultSnapsh
 	const unwritten = new Set<string>();
 	let sizeBytes = 0;
 	let since: string | null = null;
+	const tally = (file: TFile) => {
+		const cache = app.metadataCache.getFileCache(file);
+		for (const t of lowerTags(cache)) tags.add(t);
+		links += (cache?.links?.length ?? 0) + (cache?.frontmatterLinks?.length ?? 0);
+		for (const target of Object.keys(app.metadataCache.unresolvedLinks[file.path] ?? {})) unwritten.add(target.toLowerCase());
+		sizeBytes += file.stat.size;
+	};
 	for (let i = 0; i < index.notes.length; i++) {
 		const n = index.notes[i];
 		if (i % BATCH === 0 && i > 0) await yieldToUI();
-		const cache = app.metadataCache.getFileCache(n.file);
-		for (const t of lowerTags(cache)) tags.add(t);
-		links += (cache?.links?.length ?? 0) + (cache?.frontmatterLinks?.length ?? 0);
-		for (const target of Object.keys(app.metadataCache.unresolvedLinks[n.file.path] ?? {})) unwritten.add(target.toLowerCase());
-		sizeBytes += n.file.stat.size;
+		tally(n.file);
 		if (!isBulk(index, n) && (!since || n.dayKey < since)) since = n.dayKey;
 	}
+	for (const file of index.undated) tally(file);
 
 	let files = 0;
 	let canvases = 0;
@@ -408,7 +419,7 @@ export async function computeStats(
 	let canvases = 0;
 	let bases = 0;
 	for (const o of index.others) {
-		if (o.created.year() !== year) continue;
+		if (!o.created || o.created.year() !== year) continue;
 		if (isShareCard(o.file)) continue;
 		if (o.file.extension === "canvas") canvases++;
 		else if (o.file.extension === "base") bases++;

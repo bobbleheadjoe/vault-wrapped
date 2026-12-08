@@ -10,6 +10,10 @@ interface Slide {
 	render: (el: HTMLElement, s: WrappedStats) => void;
 }
 
+/** The slides are laid out for a window this size. */
+const DESIGN_W = 440;
+const DESIGN_H = 820;
+
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 export class WrappedModal extends Modal {
@@ -24,6 +28,7 @@ export class WrappedModal extends Modal {
 	private stage!: HTMLElement;
 	private progress!: HTMLElement;
 	private loadToken = 0;
+	private fitWin: Window | null = null;
 
 	constructor(
 		app: App,
@@ -37,8 +42,23 @@ export class WrappedModal extends Modal {
 		this.showTitles = plugin.settings.showTitlesOnCard;
 	}
 
+	/**
+	 * In an Obsidian window too short for the slides, scale the whole thing down so nothing is cut off at the bottom.
+	 * Phones are narrow rather than short, so they keep the layout that follows the screen width.
+	 */
+	private fit = () => {
+		const win = this.modalEl.win;
+		const scale = Math.min(1, (win.innerHeight * 0.92) / DESIGN_H);
+		const scaled = scale < 1 && win.innerWidth * 0.94 >= DESIGN_W * scale;
+		this.modalEl.toggleClass("is-scaled", scaled);
+		this.modalEl.style.setProperty("--vw-zoom", scaled ? scale.toFixed(4) : "1");
+	};
+
 	onOpen() {
 		this.modalEl.addClass("vault-wrapped-modal");
+		this.fit();
+		this.fitWin = this.modalEl.win;
+		this.fitWin.addEventListener("resize", this.fit);
 		const { contentEl } = this;
 		contentEl.empty();
 		this.progress = contentEl.createDiv("vw-progress");
@@ -57,6 +77,8 @@ export class WrappedModal extends Modal {
 	}
 
 	onClose() {
+		this.fitWin?.removeEventListener("resize", this.fit);
+		this.fitWin = null;
 		this.loadToken++;
 		this.contentEl.empty();
 	}
@@ -429,10 +451,17 @@ export class WrappedModal extends Modal {
 		const copy = actions.createEl("button", { cls: "vw-btn", text: "Copy image" });
 		copy.addEventListener("click", () => void this.copyImage(s));
 
-		for (const b of s.skippedBulk) {
+		if (s.skippedBulk.length === 1) {
+			const b = s.skippedBulk[0];
 			el.createDiv({
 				cls: "vw-footnote",
 				text: `Skipped ${fmt(b.count)} notes dated ${niceDate(b.date)}. They look like an import or a sync rather than new notes.`,
+			});
+		} else if (s.skippedBulk.length > 1) {
+			const total = s.skippedBulk.reduce((sum, b) => sum + b.count, 0);
+			el.createDiv({
+				cls: "vw-footnote",
+				text: `Skipped ${fmt(total)} notes from ${fmt(s.skippedBulk.length)} days that look like imports or syncs rather than new notes.`,
 			});
 		}
 		const credit = el.createDiv({ cls: "vw-footnote" });

@@ -15,8 +15,20 @@ These scripts run the plugin in a hidden, throwaway Obsidian instance against a 
    - `node slides.mjs 9381 shots intro notes words rhythm links tags firsts numbers personality share`
    - `node cdp.mjs 9381 js/save.js` saves the card into the vault
    - `node cdp.mjs 9381 js/year2025.js` checks switching years
+   - `node cdp.mjs 9381 js/fit.js` opens the modal at three window sizes and lists any slide that's cut off (`cutOff` should be empty every time, and the two small windows should report `scaled: true`)
    - `node cdp.mjs 9381 js/reload.js` reloads the plugin after a rebuild (copy `main.js`, `manifest.json` and `styles.css` into the vault's `.obsidian/plugins/vault-wrapped/` first)
 6. Quit: `node cdp.mjs 9381 js/quit.js`
+
+## Bad file dates
+
+Some sync and copy tools write file times in seconds where milliseconds belong, which dates a note to January 1970 (ten notes in a real vault did this, and the share card said "Since January 1970"). To check that those are read correctly, add two notes to the test vault after the main run, then run `js/bad-dates.js`:
+
+```
+printf 'x\n' > "<vault>/Seconds Stamp.md" && TZ=UTC touch -t 197001210606.28 "<vault>/Seconds Stamp.md"
+printf 'x\n' > "<vault>/No Stamp.md" && TZ=UTC touch -t 197001010000.05 "<vault>/No Stamp.md"
+```
+
+"Seconds Stamp" should come back as created 2025-06-15, "No Stamp" should be the only undated note, the years list should have no 1970, and `since` shouldn't move.
 
 Don't test "Copy image" in the harness: it writes to the Mac's real clipboard.
 

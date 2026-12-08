@@ -9,6 +9,8 @@
 	width: min(440px, 94vw);
 	height: min(820px, 92vh);
 	max-height: none;
+	/* set by the modal when the window is too short for the slides (see fit() in src/modal.ts) */
+	zoom: var(--vw-zoom, 1);
 	padding: 0;
 	background: #000;
 	color: #fff;
@@ -16,6 +18,12 @@
 	border-radius: 22px;
 	overflow: hidden;
 	font-family: var(--vw-font);
+}
+
+/* scaled to fit: the full 440 x 820 layout, shrunk as one piece */
+.vault-wrapped-modal.is-scaled {
+	width: 440px;
+	height: 820px;
 }
 
 .vault-wrapped-modal .modal-title,
