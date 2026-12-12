@@ -1,4 +1,4 @@
-// node slides.mjs <port> <outdir> id1 id2 ... : screenshot the Vault Wrapped modal on each slide
+// node slides.mjs <port> <outdir> id1 id2 ... : screenshot the Practical PKM Wrapped modal on each slide
 import fs from "node:fs";
 const [port, outdir, ...ids] = process.argv.slice(2);
 fs.mkdirSync(outdir, { recursive: true });

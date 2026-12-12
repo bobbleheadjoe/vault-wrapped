@@ -97,7 +97,7 @@ export class WrappedModal extends Modal {
 		this.stage.empty();
 		const loading = this.stage.createDiv("vw-slide vw-v0 vw-loading");
 		const loadingBody = loading.createDiv("vw-body");
-		loadingBody.createDiv({ cls: "vw-label", text: "Vault Wrapped" });
+		loadingBody.createDiv({ cls: "vw-label", text: "Practical PKM Wrapped" });
 		loadingBody.createDiv({ cls: "vw-title", text: `Unwrapping ${this.year}…` });
 		const status = loadingBody.createDiv({ cls: "vw-sub" });
 
@@ -123,10 +123,10 @@ export class WrappedModal extends Modal {
 			this.slides = this.buildSlides(stats);
 			this.show(0);
 		} catch (e) {
-			console.error("Vault Wrapped: couldn't build your year", e);
+			console.error("Practical PKM Wrapped: couldn't build your year", e);
 			if (token !== this.loadToken) return;
 			loading.querySelector(".vw-title")?.setText("Something went wrong");
-			status.setText("Vault Wrapped couldn't finish reading your vault. Close this and try again. If it keeps happening, the developer console (Cmd+Option+I) has the details.");
+			status.setText("Practical PKM Wrapped couldn't finish reading your vault. Close this and try again. If it keeps happening, the developer console (Cmd+Option+I) has the details.");
 		}
 	}
 
@@ -229,6 +229,7 @@ export class WrappedModal extends Modal {
 		slides.push({ id: "rhythm", variant: 3, render: (el) => this.rhythm(el, s) });
 		if (s.linksMade > 0) slides.push({ id: "links", variant: 1, render: (el) => this.links(el, s) });
 		if (s.topTags.length) slides.push({ id: "tags", variant: 2, render: (el) => this.tags(el, s) });
+		if (s.wordOfYear) slides.push({ id: "word", variant: 1, render: (el) => this.word(el, s) });
 		slides.push({ id: "firsts", variant: 3, render: (el) => this.firsts(el, s) });
 		slides.push({ id: "numbers", variant: 2, render: (el) => this.numbers(el, s) });
 		slides.push({ id: "personality", variant: 0, render: (el) => this.personality(el, s) });
@@ -237,7 +238,7 @@ export class WrappedModal extends Modal {
 	}
 
 	private intro(el: HTMLElement, s: WrappedStats) {
-		this.label(el, "Vault Wrapped");
+		this.label(el, "Practical PKM Wrapped");
 		el.createDiv({ cls: "vw-title", text: `Your ${s.year} in Obsidian` });
 		this.sub(el, `A look back at ${s.vaultName}.`);
 		if (this.years.length > 1) {
@@ -363,6 +364,17 @@ export class WrappedModal extends Modal {
 		}
 	}
 
+	private word(el: HTMLElement, s: WrappedStats) {
+		const w = s.wordOfYear;
+		if (!w) return;
+		this.label(el, "Your word of the year");
+		// Shown the way it was most often written; a word only ever written in lowercase gets a capital.
+		const shown = (word: string) => (word === word.toLowerCase() ? word.charAt(0).toUpperCase() + word.slice(1) : word);
+		el.createDiv({ cls: "vw-title vw-gradient vw-word-title", text: shown(w.word) });
+		this.sub(el, `It showed up in the titles of ${fmt(w.count)} new notes.`);
+		if (w.runnersUp.length) this.sub(el, `Close behind: ${w.runnersUp.map((r) => shown(r.word)).join(", ")}.`);
+	}
+
 	private firsts(el: HTMLElement, s: WrappedStats) {
 		this.label(el, "Firsts and bests");
 		const list = el.createDiv("vw-rows");
@@ -375,6 +387,11 @@ export class WrappedModal extends Modal {
 			const v = row("First note of the year");
 			v.appendText(`${niceDate(s.firstNote.date)}: `);
 			this.noteLink(v, s.firstNote.title, s.firstNote.path);
+		}
+		if (s.milestone) {
+			const v = row(`Your ${fmt(s.milestone.n)}th note`);
+			v.appendText(`${niceDate(s.milestone.date)}: `);
+			this.noteLink(v, s.milestone.title, s.milestone.path);
 		}
 		if (s.busiestDay) {
 			row("Biggest day").setText(
@@ -435,7 +452,7 @@ export class WrappedModal extends Modal {
 
 	private share(el: HTMLElement, s: WrappedStats) {
 		// The card, then everything else in one group, so the wide layout can put them side by side.
-		const preview = el.createEl("img", { cls: "vw-card", attr: { alt: `Vault Wrapped card for ${s.year}` } });
+		const preview = el.createEl("img", { cls: "vw-card", attr: { alt: `Practical PKM Wrapped card for ${s.year}` } });
 		const side = el.createDiv("vw-share-side");
 		this.label(side, "Share your year");
 		const refresh = () => {
@@ -474,7 +491,7 @@ export class WrappedModal extends Modal {
 			});
 		}
 		const credit = side.createDiv({ cls: "vw-footnote" });
-		credit.appendText("Vault Wrapped is a gift from ");
+		credit.appendText("A gift from ");
 		credit.createEl("a", { text: "Practical PKM", href: "https://practicalpkm.com" });
 		credit.appendText(".");
 	}
@@ -486,11 +503,11 @@ export class WrappedModal extends Modal {
 	private async saveImage(s: WrappedStats) {
 		try {
 			const buf = await (await this.imageBlob(s)).arrayBuffer();
-			const path = await this.app.fileManager.getAvailablePathForAttachment(`Vault Wrapped ${s.year}.png`, "");
+			const path = await this.app.fileManager.getAvailablePathForAttachment(`Practical PKM Wrapped ${s.year}.png`, "");
 			const file = await this.app.vault.createBinary(path, buf);
 			new Notice(`Saved to ${file.path}`);
 		} catch (e) {
-			console.error("Vault Wrapped: save failed", e);
+			console.error("Practical PKM Wrapped: save failed", e);
 			new Notice("Couldn't save the image.");
 		}
 	}
@@ -501,7 +518,7 @@ export class WrappedModal extends Modal {
 			await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
 			new Notice("Image copied");
 		} catch (e) {
-			console.error("Vault Wrapped: copy failed", e);
+			console.error("Practical PKM Wrapped: copy failed", e);
 			new Notice("Couldn't copy the image here. Use Save image instead.");
 		}
 	}

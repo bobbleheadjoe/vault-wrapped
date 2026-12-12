@@ -1,4 +1,4 @@
-// node prof.mjs <port> : CPU-profile opening Vault Wrapped and print self time by function
+// node prof.mjs <port> : CPU-profile opening Practical PKM Wrapped and print self time by function
 const port = process.argv[2];
 const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
 const page = targets.find((t) => t.type === "page" && t.url.includes("index.html")) ?? targets.find((t) => t.type === "page");

@@ -1,4 +1,4 @@
-"""python3 compare.py ground_truth.json stats_out.json : check Vault Wrapped's numbers against the test vault."""
+"""python3 compare.py ground_truth.json stats_out.json : check Practical PKM Wrapped's numbers against the test vault."""
 import json, sys
 gt = json.load(open(sys.argv[1])); s = json.load(open(sys.argv[2]))
 checks = {
@@ -9,6 +9,9 @@ checks = {
  "skippedBulk": s["skippedBulk"], "perMonth": s["perMonth"],
  "curatePool": s["curatePool"], "refined": s["refined"], "organized": s["organized"], "connected": s["connected"],
  "olderRevisited": s["olderRevisited"], "grownNew": s["grownNew"], "personality": s["personality"]["name"],
+ "wordOfYear": [s["wordOfYear"]["word"].lower(), s["wordOfYear"]["count"]] if s.get("wordOfYear") else None,
+ "wordRunnersUp": [[r["word"].lower(), r["count"]] for r in s["wordOfYear"]["runnersUp"]] if s.get("wordOfYear") else None,
+ "milestone": [s["milestone"]["n"], s["milestone"]["path"], s["milestone"]["date"]] if s.get("milestone") else None,
  **{f"vault.{k}": s["vault"][k] for k in gt["vault"]},
 }
 bad = 0

@@ -2,6 +2,7 @@ import { App, CachedMetadata, TFile, TFolder, getAllTags, moment } from "obsidia
 import { DateResolver, DateSource, Moment, dayKeyOf, getDailyConfig, getTemplateFolders, yieldToUI } from "./dates";
 import { countWords } from "./word-count";
 import { Personality, pickPersonality } from "./personality";
+import { MILESTONES, WordOfYear, wordOfYear } from "./fun";
 import { WrappedSettings, parseList } from "./settings";
 
 /** A day where at least this many notes only have file-system dates looks like an import or a sync, not writing. */
@@ -36,6 +37,8 @@ export interface VaultIndex {
 	dateProps: Set<string>;
 	isExcluded: (path: string) => boolean;
 	totalNotes: number;
+	/** Every dated note, oldest first. Worked out the first time a milestone is looked up. */
+	ordered?: NoteEntry[];
 }
 
 /** The whole vault as it is today, not just this year. */
@@ -82,6 +85,10 @@ export interface WrappedStats {
 	bases: number;
 	firstNote: (NoteRef & { date: string }) | null;
 	longestNote: (NoteRef & { words: number }) | null;
+	/** The word that shows up in the most titles of this year's notes (daily notes aside). */
+	wordOfYear: WordOfYear | null;
+	/** The biggest round number the vault passed this year, and the note that got it there. */
+	milestone: (NoteRef & { n: number; date: string }) | null;
 	// Curate
 	curatePool: number;
 	refined: number;
@@ -188,6 +195,34 @@ function ref(file: TFile): NoteRef {
 	return { path: file.path, title: file.basename };
 }
 
+/** Every dated note, oldest first. Notes created at the same moment go in path order, so the result never changes between runs. */
+function inOrder(index: VaultIndex): NoteEntry[] {
+	if (!index.ordered) {
+		const keyed = index.notes.map((n) => ({ n, t: n.created.valueOf(), path: n.file.path }));
+		keyed.sort((a, b) => a.t - b.t || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+		index.ordered = keyed.map((k) => k.n);
+	}
+	return index.ordered;
+}
+
+/**
+ * The biggest round number of notes the vault passed in a year, with the note that got it there.
+ * Notes with no date count as the oldest. A note from a bulk import has no real creation date,
+ * so it can't be the one that hit the number.
+ */
+function milestoneFor(index: VaultIndex, year: number): WrappedStats["milestone"] {
+	const ordered = inOrder(index);
+	const before = index.undated.length;
+	for (let i = MILESTONES.length - 1; i >= 0; i--) {
+		const n = MILESTONES[i];
+		if (n > index.totalNotes || n <= before) continue;
+		const entry = ordered[n - before - 1];
+		if (entry.created.year() !== year || isBulk(index, entry)) continue;
+		return { ...ref(entry.file), n, date: entry.dayKey };
+	}
+	return null;
+}
+
 /** Frontmatter keys that don't count as curating a note. */
 const PASSIVE_PROPS = new Set(["position", "aliases", "alias", "cssclasses", "cssclass", "tags", "tag", "date", "updated", "modified", "last modified", "date modified"]);
 function lowerTags(cache: CachedMetadata | null): Set<string> {
@@ -196,9 +231,9 @@ function lowerTags(cache: CachedMetadata | null): Set<string> {
 	return out;
 }
 
-/** Saved share cards from this plugin, which shouldn't count as the user's files. */
+/** Saved share cards from this plugin, which shouldn't count as the user's files. Cards saved before the rename were called "Vault Wrapped <year>". */
 function isShareCard(file: TFile): boolean {
-	return file.extension === "png" && file.basename.startsWith("Vault Wrapped ");
+	return file.extension === "png" && /^(Practical PKM Wrapped|Vault Wrapped) /.test(file.basename);
 }
 
 export async function snapshot(app: App, index: VaultIndex): Promise<VaultSnapshot> {
@@ -457,6 +492,8 @@ export async function computeStats(
 		bases,
 		firstNote: inYear[0] ? { ...ref(inYear[0].file), date: inYear[0].dayKey } : null,
 		longestNote,
+		wordOfYear: wordOfYear(inYear.filter((n) => !n.daily).map((n) => n.file.basename)),
+		milestone: milestoneFor(index, year),
 		curatePool,
 		refined,
 		organized,

@@ -1,4 +1,5 @@
 import { moment } from "obsidian";
+import { bookBeaten, readingTime } from "./fun";
 
 export function fmt(n: number): string {
 	return Math.round(n).toLocaleString("en-US");
@@ -27,13 +28,13 @@ export function weekdayName(i: number): string {
 	return moment().day(i).format("dddd");
 }
 
-/** A friendly size comparison for a word count. */
+/** A friendly size comparison for a word count: a well-known book it beats (or book pages), then how long it would take to read back. */
 export function wordsComparison(words: number): string {
-	const NOVEL = 90_000;
-	if (words >= NOVEL * 1.5) return `That's about ${(words / NOVEL).toFixed(1).replace(/\.0$/, "")} novels' worth.`;
-	if (words >= NOVEL * 0.8) return "That's about the length of a novel.";
+	const book = bookBeaten(words);
 	const pages = Math.max(1, Math.round(words / 275));
-	return `That's about ${fmt(pages)} book ${plural(pages, "page", "pages")}.`;
+	const size = book ? `That's longer than ${book}.` : `That's about ${fmt(pages)} book ${plural(pages, "page", "pages")}.`;
+	const time = readingTime(words);
+	return time ? `${size} Reading it all back would take ${time}.` : size;
 }
 
 export function fmtBytes(bytes: number): string {

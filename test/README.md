@@ -1,8 +1,8 @@
-# Testing Vault Wrapped
+# Testing Practical PKM Wrapped
 
 These scripts run the plugin in a hidden, throwaway Obsidian instance against a synthetic vault whose 2026 stats are known in advance.
 
-1. Build the plugin: `npm run build` in the project folder.
+1. Build the plugin: `npm run build` in the project folder. Then run `node unit.mjs` here: it checks the named book, the reading time and the word of the year on their own, without Obsidian.
 2. Make the test vault, which also writes `ground_truth.json` next to it:
    `python3 make_vault.py <scratch>/vaults/WrappedTest ~/Documents/Claude/vault-wrapped`
 3. Make `<scratch>/userdata/`, copy the newest `~/Library/Application Support/obsidian/obsidian-*.asar` into it, and write `userdata/obsidian.json` as
@@ -11,10 +11,10 @@ These scripts run the plugin in a hidden, throwaway Obsidian instance against a 
 5. Run, in order:
    - `node cdp.mjs 9381 js/hide.js` (do this straight away)
    - `node cdp.mjs 9381 js/enable.js`
-   - `node cdp.mjs 9381 js/stats.js > stats_out.json`, then `python3 compare.py <scratch>/vaults/ground_truth.json stats_out.json` (exits non-zero on any mismatch, including the personality and the all-time vault totals)
-   - `node slides.mjs 9381 shots intro notes words rhythm links tags firsts numbers personality share`
+   - `node cdp.mjs 9381 js/stats.js > stats_out.json`, then `python3 compare.py <scratch>/vaults/ground_truth.json stats_out.json` (exits non-zero on any mismatch, including the personality, the word of the year, the milestone note and the all-time vault totals)
+   - `node slides.mjs 9381 shots intro notes words rhythm links tags word firsts numbers personality share`
    - `node cdp.mjs 9381 js/save.js` saves the card into the vault
-   - `node cdp.mjs 9381 js/year2025.js` checks switching years
+   - `node cdp.mjs 9381 js/year2025.js` checks switching years (its milestone should match `milestone2025` in `ground_truth.json`)
    - `node cdp.mjs 9381 js/fit.js` opens the modal at four window sizes. `needsScroll` should be empty every time, the two short windows should report `wide: true`, and the text sizes should stay 14px and 16px (text is never shrunk to fit: a scaled-down version was unreadable in a 1204 x 642 window). Then look at the slides at real size: run `slides.mjs` with the window set to 1204 x 642 and view the shots at half their pixel size.
    - `node cdp.mjs 9381 js/reload.js` reloads the plugin after a rebuild (copy `main.js`, `manifest.json` and `styles.css` into the vault's `.obsidian/plugins/vault-wrapped/` first)
 6. Quit: `node cdp.mjs 9381 js/quit.js`
@@ -34,7 +34,7 @@ Don't test "Copy image" in the harness: it writes to the Mac's real clipboard.
 
 ## Speed on a big vault
 
-Opening Vault Wrapped must never freeze Obsidian. To check on a large vault, copy just the notes of a real vault into a scratch vault (`rsync -a --include='*/' --include='*.md' --exclude='*' --prune-empty-dirs --exclude='.obsidian/' <vault>/ <scratch>/vault/`), add the daily-notes and templates config plus the plugin, and launch it on another port. Then:
+Opening Practical PKM Wrapped must never freeze Obsidian. To check on a large vault, copy just the notes of a real vault into a scratch vault (`rsync -a --include='*/' --include='*.md' --exclude='*' --prune-empty-dirs --exclude='.obsidian/' <vault>/ <scratch>/vault/`), add the daily-notes and templates config plus the plugin, and launch it on another port. Then:
 
 - `node cdp.mjs <port> js/wait.js` waits until Obsidian has indexed every note.
 - `node cdp.mjs <port> js/perf.js` reloads the plugin, opens it, and reports how long it took and the longest freeze (long tasks). On a 51,673-note vault (2026-11-20): opening took 1 ms, the first progress text showed at about 30 ms, the longest freeze was 0–51 ms, and the whole run took about 0.8 s.

@@ -1,6 +1,6 @@
 {
 	"name": "vault-wrapped",
-	"version": "0.5.3",
+	"version": "0.6.0",
 	"description": "Your year in Obsidian: notes, words, streaks, links and your note-taking personality, with a card you can share.",
 	"main": "main.js",
 	"scripts": {

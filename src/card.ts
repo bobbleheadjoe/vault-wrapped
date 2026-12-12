@@ -97,7 +97,7 @@ export function renderCard(s: WrappedStats, opts: CardOptions): HTMLCanvasElemen
 	};
 
 	// Header
-	spaced("VAULT WRAPPED", 108);
+	spaced("PRACTICAL PKM WRAPPED", 108);
 	text(ctx, `My ${s.year} in Obsidian`, P, 176, { weight: 800, size: 62, maxWidth: innerW });
 
 	// This year: hero number
@@ -188,7 +188,7 @@ export function renderCard(s: WrappedStats, opts: CardOptions): HTMLCanvasElemen
 	});
 
 	// Footer
-	text(ctx, "Made with Vault Wrapped  ·  practicalpkm.com", CARD_W / 2, CARD_H - 40, {
+	text(ctx, "Made with Practical PKM Wrapped  ·  practicalpkm.com", CARD_W / 2, CARD_H - 40, {
 		weight: 500,
 		size: 24,
 		color: "rgba(255,255,255,0.5)",

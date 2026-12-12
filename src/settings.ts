@@ -35,7 +35,7 @@ export class WrappedSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName("Creation date properties")
 			.setDesc(
-				"Properties that store when a note was created, separated by commas. Vault Wrapped checks these first, then daily note dates, then dates at the start of file names, and finally the file's own dates.",
+				"Properties that store when a note was created, separated by commas. Practical PKM Wrapped checks these first, then daily note dates, then dates at the start of file names, and finally the file's own dates.",
 			)
 			.addText((text) =>
 				text

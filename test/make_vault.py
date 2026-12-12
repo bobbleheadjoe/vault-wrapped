@@ -1,4 +1,4 @@
-"""Builds a synthetic Obsidian vault with known 2026 stats for testing Vault Wrapped."""
+"""Builds a synthetic Obsidian vault with known 2026 stats for testing Practical PKM Wrapped."""
 import json, os, random, re, shutil, sys, datetime as dt
 from collections import Counter, defaultdict
 
@@ -191,6 +191,41 @@ best_type = max(((v, k) for k, v in cands.items() if v >= 1), default=(0, "The E
 gt.update({"curatePool": len(pool), "refined": refined, "organized": organized, "connected": connected,
            "olderRevisited": len(older), "grownNew": grown, "bulkEditDays": sorted(str(d) for d in bulk_edit),
            "personality": best_type, "personalityScores": {k: round(v, 2) for k, v in cands.items()}})
+# ---- word of the year and milestone ground truth ----
+# Word of the year: the word in the most titles of 2026 notes (daily notes aside), once per title,
+# three letters or more, ties to the first alphabetically. "note" is the only filler word in these titles.
+title_words = Counter()
+for r, c, d in y:
+    if is_daily(r): continue
+    title = os.path.splitext(os.path.basename(r))[0]
+    for w in {w.lower() for w in re.findall(r"[A-Za-z][A-Za-z'’]*", title)}:
+        if len(w) >= 3 and w not in ("note", "notes"): title_words[w] += 1
+ranked = sorted(title_words.items(), key=lambda kv: (-kv[1], kv[0]))
+gt["wordOfYear"] = [ranked[0][0], ranked[0][1]]
+gt["wordRunnersUp"] = [list(kv) for kv in ranked[1:4] if kv[1] >= 2]
+# Milestone: every note in creation order (same moment: path order). The biggest round number whose
+# note was created in 2026 and didn't come from the bulk import.
+def created_at(rel, content, birth, mod):
+    m = re.search(r"^created: (\d{4}-\d{2}-\d{2})(?:T(\d{2}):(\d{2}))?", content, re.M)
+    if m: return dt.datetime.combine(dt.date.fromisoformat(m.group(1)), dt.time(int(m.group(2) or 0), int(m.group(3) or 0)))
+    m = re.match(r"Daily/(\d{4}-\d{2}-\d{2})\.md$", rel) or re.match(r".*/(\d{4}-\d{2}-\d{2})", rel)
+    if m: return dt.datetime.combine(dt.date.fromisoformat(m.group(1)), dt.time(0))
+    return dt.datetime.combine(birth or mod, dt.time(12))
+in_order = sorted((created_at(r, c, b, m), r) for r, c, b, m in files if not r.startswith("Templates/"))
+gt["milestone"] = None
+for size in (1000, 500, 250, 100):
+    if size > total_notes: continue
+    when, rel = in_order[size - 1]
+    if when.year == 2026 and not bulk_created(rel):
+        gt["milestone"] = [size, rel, when.date().isoformat()]
+        break
+gt["milestone2025"] = None
+for size in (1000, 500, 250, 100):
+    if size > total_notes: continue
+    when, rel = in_order[size - 1]
+    if when.year == 2025 and not bulk_created(rel):
+        gt["milestone2025"] = [size, rel, when.date().isoformat()]
+        break
 # ---- whole-vault snapshot ground truth ----
 all_rows = [(r, c) for r, c, _ in rows]
 tagset = set()

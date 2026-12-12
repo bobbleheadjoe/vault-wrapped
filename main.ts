@@ -10,7 +10,7 @@ export default class VaultWrappedPlugin extends Plugin {
 	async onload() {
 		await this.loadSettings();
 
-		this.addRibbonIcon("gift", "Open Vault Wrapped", () => this.openWrapped());
+		this.addRibbonIcon("gift", "Open Practical PKM Wrapped", () => this.openWrapped());
 
 		this.addCommand({
 			id: "open",
