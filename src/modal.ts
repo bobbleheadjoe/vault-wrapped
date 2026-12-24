@@ -57,6 +57,8 @@ export class WrappedModal extends Modal {
 
 	onOpen() {
 		this.modalEl.addClass("vault-wrapped-modal");
+		// On a phone Obsidian keeps the close button outside the window itself, so the rules for it hang off the container.
+		this.containerEl.addClass("vault-wrapped-container");
 		this.fit();
 		this.fitWin = this.modalEl.win;
 		this.fitWin.addEventListener("resize", this.fit);
@@ -337,6 +339,11 @@ export class WrappedModal extends Modal {
 	}
 
 	private heatmap(el: HTMLElement, s: WrappedStats) {
+		// A phone is tall and narrow, so the year is drawn as twelve small month calendars instead of one long strip.
+		if (this.modalEl.doc.body.hasClass("is-phone")) {
+			this.heatmapMonths(el, s);
+			return;
+		}
 		const start = moment({ year: s.year, month: 0, day: 1 });
 		const days = start.isLeapYear() ? 366 : 365;
 		const offset = start.day();
@@ -353,6 +360,27 @@ export class WrappedModal extends Modal {
 			cell.style.gridColumn = String(Math.floor((offset + i) / 7) + 1);
 			cell.style.gridRow = String(((offset + i) % 7) + 1);
 			d.add(1, "day");
+		}
+	}
+
+	/** The phone layout of the heatmap: four months across, three down, each a little calendar (Sunday first). */
+	private heatmapMonths(el: HTMLElement, s: WrappedStats) {
+		const max = Math.max(1, ...Object.values(s.perDay));
+		const wrap = el.createDiv("vw-heat-months");
+		for (let m = 0; m < 12; m++) {
+			const first = moment({ year: s.year, month: m, day: 1 });
+			const month = wrap.createDiv("vw-month");
+			month.createDiv({ cls: "vw-month-name", text: first.format("MMM") });
+			const grid = month.createDiv("vw-month-grid");
+			const d = first.clone();
+			const days = first.daysInMonth();
+			for (let i = 0; i < days; i++) {
+				const count = s.perDay[d.format("YYYY-MM-DD")] ?? 0;
+				const level = count === 0 ? 0 : Math.min(4, Math.max(1, Math.ceil((count / max) * 4)));
+				const cell = grid.createDiv({ cls: `vw-cell l${level}` });
+				if (i === 0) cell.style.gridColumnStart = String(first.day() + 1);
+				d.add(1, "day");
+			}
 		}
 	}
 

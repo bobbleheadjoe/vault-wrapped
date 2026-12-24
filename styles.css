@@ -602,8 +602,41 @@
 	top: calc(var(--vw-safe-top) + 12px);
 }
 
-.is-phone .vault-wrapped-modal .modal-close-button {
-	top: calc(var(--vw-safe-top) + 22px);
+/* On a phone Obsidian's close button is .modal-header-button. It sits below the status bar, on a dark disc so it shows on every page. */
+.is-phone .vault-wrapped-modal .modal-header-button,
+.is-phone .vault-wrapped-container .modal-close-button {
+	top: calc(max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) + 26px);
+	inset-inline-end: 14px;
+	z-index: calc(var(--layer-modal) + 1);
+	border-radius: 50%;
+	background: rgba(0, 0, 0, 0.55);
+	--icon-color: #fff;
+	--icon-color-hover: #fff;
+	--icon-color-active: #fff;
+	color: #fff;
+}
+
+/* The year as twelve month calendars, four across (see heatmapMonths in src/modal.ts). */
+.vw-heat-months {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 14px 12px;
+	width: 100%;
+}
+
+.vw-month-name {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: rgba(255, 255, 255, 0.55);
+	margin-bottom: 5px;
+}
+
+.vw-month-grid {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 2px;
 }
 
 .is-phone .vault-wrapped-modal .vw-body {
