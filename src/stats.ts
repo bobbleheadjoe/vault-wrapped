@@ -1,5 +1,5 @@
 import { App, CachedMetadata, TFile, TFolder, getAllTags, moment } from "obsidian";
-import { DateResolver, DateSource, Moment, dayKeyOf, getDailyConfig, getTemplateFolders, yieldToUI } from "./dates";
+import { AppInternals, DateResolver, DateSource, Moment, dayKeyOf, getDailyConfig, getTemplateFolders, yieldToUI } from "./dates";
 import { countWords } from "./word-count";
 import { Personality, pickPersonality } from "./personality";
 import { MILESTONES, WordOfYear, wordOfYear } from "./fun";
@@ -237,8 +237,7 @@ function isShareCard(file: TFile): boolean {
 }
 
 export async function snapshot(app: App, index: VaultIndex): Promise<VaultSnapshot> {
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	const anyApp = app as any;
+	const anyApp = app as unknown as AppInternals;
 	let folders = 0;
 	for (const f of app.vault.getAllLoadedFiles()) {
 		if (f instanceof TFolder && !f.isRoot() && !index.isExcluded(f.path)) folders++;

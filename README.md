@@ -61,7 +61,7 @@ Practical PKM Wrapped runs entirely inside your vault and never sends anything a
 ### Manually
 
 1. Download `vault-wrapped-<version>.zip` from the [latest release](https://github.com/bobbleheadjoe/vault-wrapped/releases/latest).
-2. Unzip it into your vault's `.obsidian/plugins/` folder, so you end up with `.obsidian/plugins/vault-wrapped/`.
+2. Unzip it into your vault's `.obsidian/plugins/` folder, so you end up with `.obsidian/plugins/practical-pkm-wrapped/`.
 3. Turn on **Practical PKM Wrapped** in Settings → Community plugins. You may need to select the refresh button next to Installed plugins first.
 
 ## Use it

@@ -1,9 +1,9 @@
 {
-	"id": "vault-wrapped",
+	"id": "practical-pkm-wrapped",
 	"name": "Practical PKM Wrapped",
-	"version": "0.6.0",
+	"version": "0.6.1",
 	"minAppVersion": "1.5.7",
-	"description": "Your year in Obsidian: notes, words, streaks, links and your note-taking personality, with a card you can share.",
+	"description": "Your year in your vault: notes, words, streaks, links and your note-taking personality, with a card you can share.",
 	"author": "Mike Schmitz",
 	"authorUrl": "https://practicalpkm.com",
 	"isDesktopOnly": false

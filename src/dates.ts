@@ -13,6 +13,31 @@ export interface DailyConfig {
 	format: string;
 }
 
+/**
+ * The parts of Obsidian this reads that aren't in its public types: other plugins' settings and the app's own setup.
+ * Everything is optional, because none of it is promised to be there.
+ */
+export interface AppInternals {
+	plugins?: {
+		enabledPlugins?: Set<string>;
+		getPlugin?(id: string): {
+			settings?: {
+				daily?: { enabled?: boolean; folder?: string; format?: string };
+				templates_folder?: unknown;
+			};
+		} | null | undefined;
+	};
+	internalPlugins?: {
+		plugins?: Record<string, { enabled?: boolean }>;
+		getPluginById?(id: string): {
+			enabled?: boolean;
+			instance?: { options?: { folder?: string; format?: string } };
+		} | null | undefined;
+	};
+	vault?: { getConfig?(key: string): unknown };
+	customCss?: { enabledSnippets?: Set<string> };
+}
+
 const MIN_YEAR = 1990;
 const MIN_FILE_MS = Date.UTC(MIN_YEAR, 0, 1);
 
@@ -69,8 +94,7 @@ function plausible(m: Moment): boolean {
 
 /** Reads the daily note folder and format from Periodic Notes or the core Daily notes plugin. */
 export function getDailyConfig(app: App): DailyConfig | null {
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	const anyApp = app as any;
+	const anyApp = app as App & AppInternals;
 	const periodic = anyApp.plugins?.getPlugin?.("periodic-notes");
 	const pd = periodic?.settings?.daily;
 	if (periodic && pd && pd.enabled !== false) {
@@ -86,8 +110,7 @@ export function getDailyConfig(app: App): DailyConfig | null {
 
 /** Template folders from the core Templates plugin and Templater, which shouldn't count as notes. */
 export function getTemplateFolders(app: App): string[] {
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	const anyApp = app as any;
+	const anyApp = app as App & AppInternals;
 	const out: string[] = [];
 	const core = anyApp.internalPlugins?.getPluginById?.("templates");
 	if (core?.enabled && core.instance?.options?.folder) out.push(normFolder(core.instance.options.folder));
