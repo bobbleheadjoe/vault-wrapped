@@ -390,7 +390,9 @@
 	min-width: 0;
 }
 
-.vw-tags {
+/* The list of tag rows. Scoped to its column: the tags page itself also carries the class vw-tags,
+   and an unscoped rule gave the whole page a 4px margin (a thin black line at the top and bottom). */
+.vw-tag-col .vw-tags {
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
