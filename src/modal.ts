@@ -26,6 +26,8 @@ export class WrappedModal extends Modal {
 	private years: number[] = [];
 	private wordCache = new Map<string, number>();
 	private showTitles: boolean;
+	private swipeFrom: { x: number; y: number } | null = null;
+	private swallowClickUntil = 0;
 	private stage!: HTMLElement;
 	private progress!: HTMLElement;
 	private loadToken = 0;
@@ -63,6 +65,9 @@ export class WrappedModal extends Modal {
 		this.progress = contentEl.createDiv("vw-progress");
 		this.stage = contentEl.createDiv("vw-stage");
 		contentEl.addEventListener("click", (e) => this.onClick(e));
+		// On a phone or tablet, swiping left or right turns the page too (a tap still works).
+		contentEl.addEventListener("touchstart", (e) => this.onTouchStart(e), { passive: true });
+		contentEl.addEventListener("touchend", (e) => this.onTouchEnd(e));
 		this.scope.register([], "ArrowRight", () => {
 			this.go(1);
 			return false;
@@ -130,7 +135,27 @@ export class WrappedModal extends Modal {
 		}
 	}
 
+	private onTouchStart(e: TouchEvent) {
+		const t = e.touches.length === 1 ? e.touches[0] : null;
+		this.swipeFrom = t ? { x: t.clientX, y: t.clientY } : null;
+	}
+
+	/** A sideways swipe of at least 48px that is clearly more sideways than up-and-down turns the page. */
+	private onTouchEnd(e: TouchEvent) {
+		const from = this.swipeFrom;
+		this.swipeFrom = null;
+		const t = e.changedTouches[0];
+		if (!from || !t || !this.slides.length) return;
+		const dx = t.clientX - from.x;
+		const dy = t.clientY - from.y;
+		if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+		// The browser sends a click after the finger lifts; that click must not turn a second page.
+		this.swallowClickUntil = Date.now() + 500;
+		this.go(dx < 0 ? 1 : -1);
+	}
+
 	private onClick(e: MouseEvent) {
+		if (Date.now() < this.swallowClickUntil) return;
 		const t = e.target as HTMLElement;
 		if (t.closest("button, a, select, input, label, .vw-link, .vw-no-nav, .modal-close-button")) return;
 		if (!this.slides.length) return;

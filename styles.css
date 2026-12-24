@@ -583,3 +583,30 @@
 .vw-tile .vw-stat-value {
 	font-size: 26px;
 }
+
+/* On a phone it fills the whole screen, edge to edge, and keeps clear of the notch and the home bar. */
+.is-phone .vault-wrapped-modal {
+	--vw-safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+	--vw-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	border-radius: 0;
+}
+
+.is-phone .vault-wrapped-modal .vw-progress {
+	top: calc(var(--vw-safe-top) + 12px);
+}
+
+.is-phone .vault-wrapped-modal .modal-close-button {
+	top: calc(var(--vw-safe-top) + 22px);
+}
+
+.is-phone .vault-wrapped-modal .vw-body {
+	padding-top: calc(var(--vw-safe-top) + 64px);
+	padding-bottom: calc(var(--vw-safe-bottom) + 34px);
+}
