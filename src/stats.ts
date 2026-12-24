@@ -1,4 +1,5 @@
-import { App, CachedMetadata, TFile, TFolder, getAllTags, moment } from "obsidian";
+import { App, CachedMetadata, TFile, TFolder, getAllTags } from "obsidian";
+import { moment } from "./moment";
 import { AppInternals, DateResolver, DateSource, Moment, dayKeyOf, getDailyConfig, getTemplateFolders, yieldToUI } from "./dates";
 import { countWords } from "./word-count";
 import { Personality, pickPersonality } from "./personality";
@@ -276,7 +277,7 @@ export async function snapshot(app: App, index: VaultIndex): Promise<VaultSnapsh
 
 	const enabled: Set<string> | undefined = anyApp.plugins?.enabledPlugins;
 	const core = anyApp.internalPlugins?.plugins ?? {};
-	const corePlugins = Object.values(core).filter((p) => (p as { enabled?: boolean }).enabled).length;
+	const corePlugins = Object.values(core).filter((p) => (p).enabled).length;
 	const theme = anyApp.vault?.getConfig?.("cssTheme");
 	const snippets: Set<string> | undefined = anyApp.customCss?.enabledSnippets;
 

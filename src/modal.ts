@@ -1,4 +1,5 @@
-import { App, Modal, Notice, moment } from "obsidian";
+import { App, Modal, Notice } from "obsidian";
+import { moment } from "./moment";
 import type VaultWrappedPlugin from "../main";
 import { VaultIndex, WrappedStats, availableYears, buildIndex, computeStats } from "./stats";
 import { canvasToBlob, renderCard } from "./card";
@@ -505,6 +506,8 @@ export class WrappedModal extends Modal {
 
 	private share(el: HTMLElement, s: WrappedStats) {
 		// The card, then everything else in one group, so the wide layout can put them side by side.
+		// The heading is written twice and CSS shows one: above the card in the tall layout, beside it in the wide one.
+		this.label(el, "Share your year");
 		const preview = el.createEl("img", { cls: "vw-card", attr: { alt: `Practical PKM Wrapped card for ${s.year}` } });
 		const side = el.createDiv("vw-share-side");
 		this.label(side, "Share your year");

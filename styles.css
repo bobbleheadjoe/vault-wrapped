@@ -222,9 +222,9 @@
 .vw-link {
 	color: #fff;
 	font-weight: 700;
-	text-decoration: underline;
-	text-decoration-color: var(--vw-purple);
-	text-underline-offset: 3px;
+	/* A purple line under the text, drawn as a border: older Obsidian versions only partly support colored underlines. */
+	text-decoration: none;
+	border-bottom: 1.5px solid var(--vw-purple);
 	cursor: pointer;
 }
 
@@ -462,12 +462,15 @@
 	cursor: default;
 }
 
+/* Tall layout: heading, card, then the controls stacked with the same spacing as the page. */
 .vw-share-side {
-	display: contents;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
 }
 
-.vw-share .vw-label {
-	order: -1;
+.vw-share-side > .vw-label {
+	display: none;
 }
 
 .vw-card {
@@ -503,8 +506,12 @@
 	max-width: 300px;
 }
 
-.is-wide .vw-share .vw-label {
-	order: 0;
+.is-wide .vw-share .vw-body > .vw-label {
+	display: none;
+}
+
+.is-wide .vw-share-side > .vw-label {
+	display: block;
 }
 
 .vw-toggle {

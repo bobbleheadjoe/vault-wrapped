@@ -1,5 +1,5 @@
 import type { WrappedStats } from "./stats";
-import { moment } from "obsidian";
+import { moment } from "./moment";
 import { fmt, fmtBytes, fmtShort, plural } from "./format";
 
 export const CARD_W = 1080;
@@ -9,7 +9,6 @@ const PURPLE = "#C322FF";
 const BLUE = "#2469FF";
 const MUTED = "rgba(255,255,255,0.62)";
 const FONT = `"SF Pro Display", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif`;
-const PAD = 88;
 
 function font(weight: number, size: number): string {
 	return `${weight} ${size}px ${FONT}`;
@@ -74,7 +73,7 @@ export interface CardOptions {
 }
 
 export function renderCard(s: WrappedStats, opts: CardOptions): HTMLCanvasElement {
-	const canvas = document.createElement("canvas");
+	const canvas = createEl("canvas");
 	canvas.width = CARD_W;
 	canvas.height = CARD_H;
 	const ctx = canvas.getContext("2d");

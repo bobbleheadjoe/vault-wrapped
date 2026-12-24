@@ -1,4 +1,4 @@
-import { moment } from "obsidian";
+import { moment } from "./moment";
 import { bookBeaten, readingTime } from "./fun";
 
 export function fmt(n: number): string {
