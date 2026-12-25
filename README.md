@@ -2,8 +2,6 @@
 
 Your year in Obsidian, wrapped.
 
-*Previously called Vault Wrapped. It's the same plugin, and the BRAT address and the plugin folder haven't changed.*
-
 Practical PKM Wrapped looks back at everything you added to your vault this year: how many notes you created, how much you wrote, when you wrote it, and how you connected it all. You tap through it like a story, and at the end you get a card you can share.
 
 ![A Practical PKM Wrapped share card](screenshots/card-test-vault.png)
